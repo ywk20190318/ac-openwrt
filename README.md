@@ -84,7 +84,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ### 虚拟网络设备清理
 
-固件构建时从 Qualcomm 默认包列表中移除 NSS GRE/EoGRE 管理模块，并禁用 Dummy、GRE、GRE6、Docker 与 Dockerman 相关包，避免默认创建 `dummy0`、`erspan0`、`docker0`。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
+固件构建时从 Qualcomm 默认包列表中移除 NSS GRE/EoGRE 管理模块，并禁用 Dummy、GRE、GRE6、Docker 与 Dockerman 相关包；内核配置同时禁用 Dummy/GRE 驱动。首次启动还会清理 `/etc/config/network` 中名称为 `dummy0`、`erspan0` 的 device 定义，以及绑定到这两个设备的 interface 定义，确保 LuCI「网络 → 接口 → 设备」不显示这两项。构建检查会验证清理逻辑、软件包选择和内核配置。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
 
 
 ## 4. 已排除的插件与服务
