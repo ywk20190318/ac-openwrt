@@ -116,7 +116,6 @@ verify_virtual_interface_packages() {
     local package
 
     for package in \
-        luci-app-dockerman luci-lib-docker \
         kmod-dummy kmod-gre kmod-gre6 \
         kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr; do
         if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
@@ -225,23 +224,28 @@ verify_core_firmware_packages() {
 verify_no_docker_and_modular_packages() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local pkg
+
     if [[ "$Build_Variant" == "standard" ]]; then
-        if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc)=(y|m)
+        if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)=(y|m)$' "$config_path"; then
+            echo "Docker runtime and management packages must be absent from standard firmware." >&2
+            return 1
+        fi
+        grep -q '^CONFIG_PACKAGE_kmod-veth=m$' "$config_path" || {
+            echo "kmod-veth must remain an optional APK in standard firmware." >&2
+            return 1
+        }
+    else
         for pkg in docker dockerd containerd runc cgroupfs-mount \
             kmod-br-netfilter kmod-veth \
-            kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft; do
+            kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft \
+            luci-app-dockerman luci-lib-docker; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
-                echo "Docker dependency missing after defconfig: ${pkg}" >&2
+                echo "Docker dependency or Dockerman UI missing after defconfig: ${pkg}" >&2
                 return 1
             }
         done
     fi
-    for pkg in luci-app-dockerman luci-lib-docker; do
-        if grep -Eq "^CONFIG_PACKAGE_${pkg}=(y|m)$" "$config_path"; then
-            echo "Docker LuCI manager is intentionally disabled: ${pkg}" >&2
-            return 1
-        fi
-    done
+
     for pkg in \
         kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
         kmod-bonding kmod-dsa kmod-fs-cifs kmod-fs-nfs \
@@ -543,16 +547,16 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(luci-app-dockerman|luci-lib-docker|kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
-        echo "Forbidden plugin/Dummy/GRE package found in image manifest: $manifest" >&2
+    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+        echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
         exit 1
     fi
-    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc)[[:space:]]' "$manifest"; then
-        echo "Docker runtime package found in standard firmware manifest: $manifest" >&2
+    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)[[:space:]]' "$manifest"; then
+        echo "Docker package found in standard firmware manifest: $manifest" >&2
         exit 1
     fi
     if [[ "$Build_Variant" == "docker" ]]; then
-        for pkg in docker dockerd containerd runc; do
+        for pkg in docker dockerd containerd runc luci-app-dockerman luci-lib-docker; do
             grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
                 echo "Docker firmware manifest is missing $pkg: $manifest" >&2
                 exit 1
