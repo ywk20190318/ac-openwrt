@@ -174,8 +174,16 @@ jobs:
             'CONFIG_PACKAGE_cgroupfs-mount=y' \
             'CONFIG_PACKAGE_kmod-br-netfilter=y' \
             'CONFIG_PACKAGE_kmod-veth=y' \
-            'CONFIG_PACKAGE_kmod-nf-ipvs=y' \
             'CONFIG_PACKAGE_iptables-nft=y' \
+            'CONFIG_DOCKER_CGROUP_OPTIONS=y' \
+            'CONFIG_KERNEL_CGROUPS=y' \
+            'CONFIG_KERNEL_RESOURCE_COUNTERS=y' \
+            'CONFIG_KERNEL_MEMCG=y' \
+            'CONFIG_KERNEL_NAMESPACES=y' \
+            'CONFIG_KERNEL_SECCOMP=y' \
+            'CONFIG_KERNEL_SECCOMP_FILTER=y' \
+            'CONFIG_KERNEL_FHANDLE=y' \
+            'CONFIG_KERNEL_OVERLAY_FS=y' \
             'CONFIG_PACKAGE_luci-app-dockerman=n' \
             'CONFIG_PACKAGE_luci-lib-docker=n' \
           do grep -qx "$item" "$DOCKER_CONFIG" || { echo "Missing Docker overlay option: $item"; exit 1; }; done
