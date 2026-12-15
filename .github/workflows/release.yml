@@ -90,11 +90,10 @@ jobs:
             echo "Removed plugin integration remains in build scripts."
             exit 1
           fi
-          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-sqm|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-quickfile|luci-app-mini-diskmanager|luci-app-hd-idle|luci-app-p910nd|luci-theme-argon|luci-app-argon-config|luci-proto-relay|luci-proto-qmi|luci-proto-mbim|luci-proto-wireguard|kmod-wireguard|wireguard-tools|luci-app-upnp|luci-app-autoreboot|luci-app-dockerman|luci-lib-docker)=(y|m)
-            echo "Removed or invalid package remains selected."
+          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-passwall2|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-autoreboot|luci-app-ttyd|ttyd|luci-theme-argon|luci-app-argon-config|luci-app-dockerman|luci-lib-docker)=(y|m)$'
+            echo "Excluded package remains selected."
             exit 1
-          fi
-          for item in \
+          fi          for item in \
             'CONFIG_PACKAGE_kmod-ath=y' \
             'CONFIG_PACKAGE_kmod-ath11k=y' \
             'CONFIG_PACKAGE_kmod-ath11k-ahb=y' \
@@ -153,8 +152,6 @@ jobs:
             'CONFIG_PACKAGE_kmod-ip6-tunnel=m' \
             'CONFIG_PACKAGE_kmod-sit=m' \
             'CONFIG_PACKAGE_kmod-fou6=m' \
-            'CONFIG_PACKAGE_kmod-wireguard=n' \
-            'CONFIG_PACKAGE_wireguard-tools=n' \
             'CONFIG_PACKAGE_luci-proto-relay=n' \
             'CONFIG_PACKAGE_kmod-dummy=n' \
             'CONFIG_PACKAGE_kmod-gre=n' \
@@ -174,6 +171,29 @@ jobs:
             'CONFIG_PACKAGE_luci-theme-argon=n' \
             'CONFIG_PACKAGE_luci-app-argon-config=n' \
           do grep -qx "$item" "$CONFIG" || { echo "Missing expected config: $item"; exit 1; }; done
+          for item in \
+            'CONFIG_PACKAGE_luci-app-openclash=y' \
+            'CONFIG_PACKAGE_luci-app-diskman=y' \
+            'CONFIG_PACKAGE_luci-app-quickfile=y' \
+            'CONFIG_PACKAGE_vlmcsd=y' \
+            'CONFIG_PACKAGE_luci-app-vlmcsd=y' \
+            'CONFIG_PACKAGE_pbr=m' \
+            'CONFIG_PACKAGE_luci-app-pbr=m' \
+            'CONFIG_PACKAGE_miniupnpd-nftables=m' \
+            'CONFIG_PACKAGE_luci-app-upnp=m' \
+            'CONFIG_PACKAGE_sqm-scripts=m' \
+            'CONFIG_PACKAGE_luci-app-sqm=m' \
+            'CONFIG_PACKAGE_kmod-wireguard=y' \
+            'CONFIG_PACKAGE_wireguard-tools=m' \
+            'CONFIG_PACKAGE_luci-proto-wireguard=m' \
+            'CONFIG_PACKAGE_igmpproxy=m' \
+            'CONFIG_PACKAGE_omcproxy=m' \
+            'CONFIG_PACKAGE_udpxy=m' \
+            'CONFIG_PACKAGE_kmod-tun=y' \
+            'CONFIG_PACKAGE_kmod-nft-tproxy=y' \
+            'CONFIG_PACKAGE_kmod-sched-cake=y' \
+            'CONFIG_PACKAGE_kmod-ifb=y' \
+          do grep -qx "$item" "$CONFIG" || { echo "Missing requested plugin config: $item"; exit 1; }; done
           DOCKER_CONFIG=nn6000v2/configs/docker.config
           test -s "$DOCKER_CONFIG"
           for item in \
