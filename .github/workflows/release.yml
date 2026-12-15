@@ -114,6 +114,46 @@ jobs:
           grep -q '^remove_forbidden_virtual_devices()' nn6000v2/patches/992_network_config.sh
           grep -q 'dummy0|erspan0' nn6000v2/patches/992_network_config.sh
           ! grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh
+          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
+          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
+          grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
+          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
+          grep -q '    clone_diskman' nn6000v2/scripts/update.sh
+          for item in \
+            'CONFIG_PACKAGE_kmod-inet-diag=y' \
+            'CONFIG_PACKAGE_parted=y' \
+            'CONFIG_PACKAGE_blkid=y' \
+            'CONFIG_PACKAGE_smartmontools=y' \
+            'CONFIG_PACKAGE_e2fsprogs=y' \
+            'CONFIG_PACKAGE_lsblk=y' \
+            'CONFIG_PACKAGE_kmod-fs-btrfs=y' \
+            'CONFIG_PACKAGE_kmod-fs-msdos=y' \
+            'CONFIG_PACKAGE_kmod-nls-base=y' \
+            'CONFIG_PACKAGE_kmod-nls-utf8=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp932=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp936=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp950=y' \
+            'CONFIG_PACKAGE_dosfstools=y' \
+            'CONFIG_PACKAGE_exfat-mkfs=y' \
+            'CONFIG_PACKAGE_exfat-fsck=y'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing required package dependency: $item"; exit 1; }
+          done
+          NETWORK=nn6000v2/patches/992_network_config.sh
+          grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
+          grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
+          grep -q 'WIFI_5G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_2G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_5G_SSID="500/5"' "$NETWORK"
+          grep -q 'WIFI_5G_KEY="88888888"' "$NETWORK"
+          grep -q "country='US'" "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
+          grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
           git diff --check
 
       - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
