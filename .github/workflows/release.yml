@@ -265,6 +265,8 @@ jobs:
             echo "- 源码：$REPO_URL（$REPO_BRANCH）"
             echo "- Kernel：$kver"
             echo "- 内核分区：12 MiB"
+            echo "- 网络：PPPoE、802.1Q VLAN、IPv4/IPv6、原生 nftables FullCone"
+            echo "- 转发：nftables 软件 Flow Offloading；硬件卸载未启用（当前无 NSS/ECM 数据通路）"
             echo "- Wi-Fi：已包含驱动并默认启用 2.4G / 5G"
             echo "- LAN：10.0.0.1"
             echo "- Web 管理：LuCI / Nginx（Bootstrap 默认主题）"
