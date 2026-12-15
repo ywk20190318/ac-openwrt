@@ -132,7 +132,7 @@ verify_virtual_interface_packages() {
         return 1
     fi
 
-    echo "Docker, Dummy, GRE and NSS EoGRE packages are excluded."
+    echo "Dummy, GRE and NSS EoGRE packages are excluded; Docker selection is controlled by the build variant."
 }
 
 verify_core_kernel_filesystems() {
@@ -213,15 +213,15 @@ verify_no_docker_and_modular_packages() {
         for pkg in docker dockerd containerd runc cgroupfs-mount \
             kmod-br-netfilter kmod-veth kmod-nf-ipvs \
             kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft; do
-            grep -q "^CONFIG_PACKAGE_\${pkg}=y$" "$config_path" || {
-                echo "Docker dependency missing after defconfig: \${pkg}" >&2
+            grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
+                echo "Docker dependency missing after defconfig: ${pkg}" >&2
                 return 1
             }
         done
     fi
     for pkg in luci-app-dockerman luci-lib-docker; do
-        if grep -Eq "^CONFIG_PACKAGE_\${pkg}=(y|m)$" "$config_path"; then
-            echo "Docker LuCI manager is intentionally disabled: \${pkg}" >&2
+        if grep -Eq "^CONFIG_PACKAGE_${pkg}=(y|m)$" "$config_path"; then
+            echo "Docker LuCI manager is intentionally disabled: ${pkg}" >&2
             return 1
         fi
     done
@@ -239,8 +239,8 @@ verify_no_docker_and_modular_packages() {
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
         uqmi libqmi umbim libmbim usb-modeswitch; do
-        grep -q "^CONFIG_PACKAGE_\${pkg}=m$" "$config_path" || {
-            echo "Optional package must be built as standalone APK: \${pkg}" >&2
+        grep -q "^CONFIG_PACKAGE_${pkg}=m$" "$config_path" || {
+            echo "Optional package must be built as standalone APK: ${pkg}" >&2
             return 1
         }
     done
