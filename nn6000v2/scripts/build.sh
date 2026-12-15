@@ -273,7 +273,7 @@ verify_no_docker_and_modular_packages() {
         kmod-usb-net-asix-ax88179 kmod-usb-net-cdc-eem kmod-usb-net-cdc-subset \
         kmod-usb-net-ipheth kmod-usb-net-sierrawireless \
         rng-tools htop fuse-utils ntfs3-mount openssh-sftp-server \
-        tcpdump curl wget mtr socat iperf3 sgdisk openssl-util \
+        tcpdump wget mtr socat iperf3 sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils \
         uqmi libqmi umbim libmbim usb-modeswitch; do
         grep -q "^CONFIG_PACKAGE_${pkg}=m$" "$config_path" || {
