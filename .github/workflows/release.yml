@@ -231,6 +231,9 @@ jobs:
           grep -q 'verify_native_fullcone' nn6000v2/scripts/build.sh
           grep -q 'verify_flow_offloading_defaults' nn6000v2/scripts/build.sh
           grep -q 'configure_flow_offloading' nn6000v2/patches/991_custom_settings
+          grep -q '^remove_forbidden_virtual_devices()' nn6000v2/patches/992_network_config.sh
+          grep -q 'dummy0|erspan0' nn6000v2/patches/992_network_config.sh
+          grep -q 'verify_virtual_interface_packages' nn6000v2/scripts/build.sh
           git diff --check
           echo "Static pre-build validation passed."
 
