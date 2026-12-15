@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: nn6000v2-standard-release-20261215
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DEVICE_MODEL: link_nn6000v2_immwrt
