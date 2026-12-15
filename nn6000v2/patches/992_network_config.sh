@@ -27,6 +27,7 @@ PPPOE_PASSWORD="-"
 
 board_name=$(cat /tmp/sysinfo/board_name 2>/dev/null)
 wifi_changed=0
+network_changed=0
 
 configure_wifi() {
     local radio="$1"
@@ -110,15 +111,20 @@ setup_pppoe() {
         return 0
     fi
 
-    uci -q batch <<EOF
+    if ! uci -q batch <<EOF
 set network.wan.proto='pppoe'
 set network.wan.username='${PPPOE_USERNAME}'
 set network.wan.password='${PPPOE_PASSWORD}'
 set network.wan.keepalive='5 3'
 set network.wan.demand='0'
 EOF
+    then
+        echo "PPPoE: UCI 配置失败" >&2
+        return 1
+    fi
 
-    uci commit network
+    uci commit network || return 1
+    network_changed=1
     echo "PPPoE: 配置完成 - 用户名: ${PPPOE_USERNAME}"
 }
 
@@ -143,6 +149,6 @@ esac
 
 setup_pppoe || exit 1
 
-if [ "$need_restart" -eq 1 ]; then
+if [ "$need_restart" -eq 1 ] || [ "$network_changed" -eq 1 ]; then
     /etc/init.d/network restart
 fi
