@@ -41,7 +41,6 @@ main() {
     fix_miniupnpd_patches
     update_golang
     install_feeds
-    install_sonic_fullcone
     restore_libffi
     remove_tweaked_packages
     change_dnsmasq2full
