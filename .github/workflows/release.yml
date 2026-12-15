@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nn6000v2-standard-release
+  group: nn6000v2-standard-release-20261215
   cancel-in-progress: true
 
 env:
