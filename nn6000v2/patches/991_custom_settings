@@ -208,10 +208,12 @@ configure_flow_offloading() {
 configure_ipv6_dhcpv6() {
     log_info "正在配置 LAN IPv6 有状态 DHCPv6..."
 
+    # Remove the optional list outside batch so a fresh config without
+    # ra_flags cannot abort the remaining DHCPv6 defaults.
+    uci -q delete dhcp.lan.ra_flags >/dev/null 2>&1 || true
     uci -q batch << 'EOF'
 set dhcp.lan.dhcpv6='server'
 set dhcp.lan.ra='server'
-delete dhcp.lan.ra_flags
 add_list dhcp.lan.ra_flags='managed-config'
 add_list dhcp.lan.ra_flags='other-config'
 commit dhcp
