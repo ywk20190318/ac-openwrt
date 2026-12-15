@@ -203,7 +203,8 @@ verify_core_firmware_packages() {
         kmod-ath kmod-ath11k kmod-ath11k-ahb \
         ath11k-firmware-ipq6018-ddwrt ath11k-firmware-qcn9074-ddwrt \
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
-        dnsmasq-full kmod-nft-core kmod-nft-nat kmod-nf-nat \
+        dnsmasq-full ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe \
+        kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
         kmod-tcp-bbr \
         kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
@@ -506,6 +507,16 @@ while IFS= read -r manifest; do
             }
         done
     fi
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
+
+# PPPoE must be present in the final image, not merely selectable in the seed config.
+while IFS= read -r manifest; do
+    for pkg in ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe; do
+        grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+            echo "PPPoE support package is missing from image manifest: $pkg ($manifest)" >&2
+            exit 1
+        }
+    done
 done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
 # Preserve both variants in one release; prefix names to avoid collisions.
