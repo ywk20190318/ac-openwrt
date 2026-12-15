@@ -261,7 +261,7 @@ verify_core_firmware_packages() {
     for package in \
         kmod-ath kmod-ath11k kmod-ath11k-ahb \
         ath11k-firmware-ipq6018-ddwrt ath11k-firmware-qcn9074-ddwrt \
-        kmod-bonding kmod-dsa ethtool nss-firmware nss-eip-firmware \
+        kmod-dsa ethtool nss-firmware nss-eip-firmware \
         kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
         kmod-qca-nss-crypto kmod-qca-nss-drv-pppoe \
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
