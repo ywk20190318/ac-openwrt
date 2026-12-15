@@ -227,6 +227,26 @@ EOF
 }
 
 #-------------------------------------------------------------------------------
+# Enable user-requested services by default when their init scripts are present.
+# OpenClash core provisioning remains a separate runtime/package concern.
+#-------------------------------------------------------------------------------
+configure_default_services() {
+    local service
+    for service in openclash vlmcsd; do
+        if [ -x "/etc/init.d/$service" ]; then
+            if /etc/init.d/"$service" enable; then
+                log_info "$service 已设置为默认开机启用"
+            else
+                log_error "$service 开机启用失败"
+                return 1
+            fi
+        else
+            log_info "$service init 脚本尚未安装，跳过服务启用"
+        fi
+    done
+}
+
+#-------------------------------------------------------------------------------
 # 主函数
 #-------------------------------------------------------------------------------
 main() {
@@ -246,6 +266,9 @@ main() {
 
     # 网络优化
     configure_network_optimization
+
+    # OpenClash and KMS default service startup
+    configure_default_services
 
     log_info "自定义配置应用完成"
 }
