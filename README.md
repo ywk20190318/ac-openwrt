@@ -33,7 +33,7 @@
 **固件内置：**
 - NN6000V2 必需的 Qualcomm/NSS、以太网及 Wi-Fi 驱动和对应固件。
 - fw4/nftables、基础 NAT/连接跟踪、IPv6 基础协议栈。
-- 原生 nftables FullCone 后端及 LuCI 管理页面。
+- 原生 nftables FullCone 内核模块。
 - dnsmasq-full、LuCI、Nginx、uWSGI、SSH 和基础系统组件。
 - 设备监控所需的 autocore。
 
@@ -50,9 +50,9 @@
 
 ### 2.3 原生 nftables FullCone NAT
 
-- FullCone 后端采用 Meve 配置中的上游 `kmod-nft-fullcone`，不再使用 SONiC 后端、SONiC 专属 LuCI 页面或定制补丁。
+- FullCone 后端采用 Meve 配置中的上游 `kmod-nft-fullcone`，不再包含旧版定制后端、专属 LuCI 页面或定制补丁。
 - `kmod-nft-fullcone`、`kmod-nft-nat`、`kmod-nft-nat6` 及 nftables offload、bridge、queue、netdev 模块按 Meve 核心配置设为内置。
-- 构建前检查上述原生内核模块均已进入最终 `.config`，并确保 SONiC 包未被选中。
+- 构建前检查上述原生内核模块均已进入最终 `.config`，并确保 旧版定制后端 包未被选中。
 - 原生模块是否能按预期被当前 ImmortalWrt 的 nftables/firewall4 版本加载，以及防火墙规则的实际行为，仍须通过完整编译、启动日志和设备实测确认。
 
 ### 2.4 APK 软件源与内核 ABI
@@ -91,7 +91,7 @@
 ## 3. 构建方式
 
 - GitHub Actions 仅支持手动触发（`workflow_dispatch`），不会因向 `main` 推送代码自动编译。
-- 手动触发时可选择 `preflight_only`，先运行脚本语法、配置、内核补丁及 FullCone/LuCI prepare 检查，不执行完整编译。
+- 手动触发时可选择 `preflight_only`，先运行脚本语法、配置、内核补丁及 原生 FullCone 配置检查，不执行完整编译。
 - 每次只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
 
 ### 视频桌面软件源排除
@@ -103,7 +103,7 @@
 
 ### 虚拟网络设备清理
 
-固件构建时从 Qualcomm 默认包列表中移除 NSS GRE/EoGRE 管理模块，并禁用 Dummy、GRE、GRE6、Docker 与 Dockerman 相关包，避免默认创建 `dummy0`、`erspan0`、`docker0`。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和 原生 nftables FullCone 保留。
+固件构建时从 Qualcomm 默认包列表中移除 NSS GRE/EoGRE 管理模块，并禁用 Dummy、GRE、GRE6、Docker 与 Dockerman 相关包，避免默认创建 `dummy0`、`erspan0`、`docker0`。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
 
 
 ## 4. 已排除的插件与服务
