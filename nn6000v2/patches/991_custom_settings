@@ -182,11 +182,9 @@ EOF
 
 #-------------------------------------------------------------------------------
 # Configure nftables software flow offloading
-# Hardware offloading remains disabled: the current build does not enable the NSS
-# packages/ECM datapath, and must not claim hardware acceleration.
-# This is a first-boot uci-defaults script: apply the selected software-only
-# offload policy consistently. Hardware offload requires a separately verified
-# NSS/ECM datapath, which is not selected in this build.
+# Keep the upstream hardware-offload setting untouched: the Qualcomm target
+# supplies NSS/ECM packages by default, but the actual acceleration path must
+# be verified against the final image and device before forcing this UCI flag.
 #-------------------------------------------------------------------------------
 configure_flow_offloading() {
     local section
@@ -198,10 +196,9 @@ configure_flow_offloading() {
     fi
 
     uci set "firewall.$section.flow_offloading=1" || return 1
-    uci set "firewall.$section.flow_offloading_hw=0" || return 1
     uci commit firewall || return 1
 
-    log_info "已启用 nftables 软件流量卸载；硬件流量卸载保持关闭（未构建 NSS/ECM 数据通路）"
+    log_info "已启用 nftables 软件流量卸载；硬件卸载设置保留上游/用户配置"
     return 0
 }
 
