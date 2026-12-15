@@ -111,6 +111,7 @@ jobs:
             'CONFIG_PACKAGE_ath11k-firmware-ipq6018-ddwrt=y' \
             'CONFIG_PACKAGE_ath11k-firmware-qcn9074-ddwrt=y' \
             'CONFIG_PACKAGE_luci-nginx=y' \
+            'CONFIG_PACKAGE_luci-theme-bootstrap=y' \
             'CONFIG_PACKAGE_nginx-ssl=y' \
             'CONFIG_PACKAGE_dnsmasq-full=y' \
             'CONFIG_PACKAGE_kmod-fs-f2fs=y' \
@@ -258,7 +259,7 @@ jobs:
           manifest=$(find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit)
           kver="unknown"
           if [ -n "$manifest" ]; then
-            kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\\.[0-9]+\\.[0-9]+' | head -n1 || true)
+            kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\.[0-9]+\.[0-9]+' | head -n1 || true)
             [ -n "$kver" ] || kver="unknown"
           fi
           test -n "$(find firmware -maxdepth 1 -type f -name 'standard-*' -print -quit)"
