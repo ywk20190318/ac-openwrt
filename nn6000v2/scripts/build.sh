@@ -342,6 +342,19 @@ verify_ipv6_packages_config() {
     echo "IPv6 base packages and optional ABI-matched APK modules verified."
 }
 
+verify_flow_offloading_defaults() {
+    local settings_script="$BASE_PATH/patches/991_custom_settings"
+    grep -q 'flow_offloading=1' "$settings_script" || {
+        echo "nftables software flow offloading default is missing." >&2
+        return 1
+    }
+    grep -q 'flow_offloading_hw=0' "$settings_script" || {
+        echo "Hardware flow offloading must remain disabled without a verified NSS/ECM datapath." >&2
+        return 1
+    }
+    echo "Software flow offloading is enabled by default; hardware offloading remains disabled."
+}
+
 verify_native_fullcone() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local package
@@ -466,6 +479,7 @@ verify_no_docker_and_modular_packages
 verify_no_optional_plugins
 verify_virtual_interface_packages
 verify_ipv6_packages_config
+verify_flow_offloading_defaults
 verify_kernel_partition_size
 verify_native_fullcone
 
