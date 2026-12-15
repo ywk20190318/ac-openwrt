@@ -90,6 +90,7 @@ jobs:
           for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do
             bash -n "$script"
           done
+          sh -n nn6000v2/patches/991_custom_settings
           sh -n nn6000v2/patches/994_set_apk_repos
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
@@ -157,6 +158,8 @@ jobs:
           grep -q "119.29.29.29" "$NETWORK"
           grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
           grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" nn6000v2/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' nn6000v2/patches/991_custom_settings
           git diff --check
 
       - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
