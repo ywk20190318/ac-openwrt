@@ -93,6 +93,9 @@ jobs:
           sh -n nn6000v2/patches/994_set_apk_repos
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_kmod-dsa=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_ethtool=y' "$CONFIG"
           grep -qx 'CONFIG_PACKAGE_luci-app-openclash=y' "$CONFIG"
           grep -qx 'CONFIG_PACKAGE_luci-app-diskman=y' "$CONFIG"
           grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$CONFIG"
