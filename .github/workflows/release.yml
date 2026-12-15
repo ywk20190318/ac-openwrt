@@ -187,7 +187,6 @@ jobs:
             'CONFIG_KERNEL_UTS_NS=y' \
             'CONFIG_KERNEL_IPC_NS=y' \
             'CONFIG_KERNEL_USER_NS=y' \
-            'CONFIG_KERNEL_RESOURCE_COUNTERS=y' \
             'CONFIG_KERNEL_MEMCG=y' \
             'CONFIG_KERNEL_NAMESPACES=y' \
             'CONFIG_KERNEL_SECCOMP=y' \
@@ -199,6 +198,7 @@ jobs:
           do grep -qx "$item" "$DOCKER_CONFIG" || { echo "Missing Docker overlay option: $item"; exit 1; }; done
           grep -q 'verify_core_firmware_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
+          grep -q 'verify_docker_kernel_config' nn6000v2/scripts/build.sh
           grep -q 'preflight_sonic_fullcone' nn6000v2/scripts/build.sh
           git diff --check
           echo "Static pre-build validation passed."
