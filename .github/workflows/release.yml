@@ -74,7 +74,8 @@ jobs:
           set -euxo pipefail
           df -h
           sudo apt-get update
-          sudo bash -c 'bash <(curl -fsSL https://build-scripts.immortalwrt.org/init_build_environment.sh)'
+          curl -fsSL https://build-scripts.immortalwrt.org/init_build_environment.sh -o /tmp/init_build_environment.sh
+          sudo bash /tmp/init_build_environment.sh
           sudo -E apt-get install -y dos2unix libfuse-dev
           sudo timedatectl set-timezone Asia/Shanghai
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
