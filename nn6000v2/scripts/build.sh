@@ -607,6 +607,22 @@ while IFS= read -r manifest; do
     fi
 done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
+# Verify requested built-in apps are in the image and optional apps remain APK-only.
+while IFS= read -r manifest; do
+    for pkg in luci-app-openclash luci-app-diskman luci-app-quickfile vlmcsd luci-app-vlmcsd; do
+        grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+            echo "Requested built-in package is missing from image manifest: $pkg ($manifest)" >&2
+            exit 1
+        }
+    done
+    for pkg in pbr luci-app-pbr miniupnpd-nftables luci-app-upnp sqm-scripts luci-app-sqm wireguard-tools luci-proto-wireguard; do
+        if grep -Eiq "^$pkg[[:space:]]" "$manifest"; then
+            echo "Optional package must remain a standalone APK, not enter the firmware image: $pkg ($manifest)" >&2
+            exit 1
+        fi
+    done
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
+
 # NSS and PPPoE datapath components must be present in the final image.
 while IFS= read -r manifest; do
     for pkg in kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
