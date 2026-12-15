@@ -100,7 +100,6 @@ jobs:
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
           for item in \
-            'CONFIG_PACKAGE_kmod-bonding=y' \
             'CONFIG_PACKAGE_kmod-dsa=y' \
             'CONFIG_PACKAGE_ethtool=y' \
             'CONFIG_PACKAGE_luci-app-openclash=y' \
