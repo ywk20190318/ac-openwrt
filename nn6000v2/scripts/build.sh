@@ -14,8 +14,14 @@ fi
 
 BASE_PATH=$(cd "$NN6000V2_PATH" && pwd)
 
-Dev=${1:?Usage: build.sh <device-config> [debug]}
+Dev=${1:?Usage: build.sh <device-config> [debug|release] [standard|docker]}
 Build_Mod=${2:-release}
+Build_Variant=${3:-standard}
+
+case "$Build_Variant" in
+    standard|docker) ;;
+    *) echo "Error: build variant must be standard or docker." >&2; exit 1 ;;
+esac
 
 case "$Dev" in
     *nowifi*)
@@ -110,7 +116,6 @@ verify_virtual_interface_packages() {
     local package
 
     for package in \
-        docker dockerd luci-app-dockerman luci-lib-docker \
         kmod-dummy kmod-gre kmod-gre6 \
         kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr; do
         if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
@@ -126,7 +131,28 @@ verify_virtual_interface_packages() {
         return 1
     fi
 
-    echo "Docker, Dummy, GRE and NSS EoGRE packages are excluded."
+    echo "Dummy, GRE and NSS EoGRE packages are excluded; Docker selection is controlled by the build variant."
+}
+
+verify_docker_kernel_config() {
+    [[ "$Build_Variant" == "docker" ]] || return 0
+    local kernel_config
+    kernel_config=$(find "$BASE_PATH/../$BUILD_DIR/build_dir" -type f -path '*/linux-*/.config' -print -quit)
+    [ -n "$kernel_config" ] || {
+        echo "Kernel .config not found for Docker feature validation." >&2
+        return 1
+    }
+    local option
+    for option in CGROUPS CGROUP_DEVICE CGROUP_FREEZER CGROUP_PIDS MEMCG \
+        NAMESPACES NET_NS PID_NS UTS_NS IPC_NS USER_NS SECCOMP SECCOMP_FILTER \
+        NET_CLS_CGROUP CGROUP_NET_PRIO \
+        FHANDLE OVERLAY_FS; do
+        grep -q "^CONFIG_${option}=y$" "$kernel_config" || {
+            echo "Docker kernel feature is not enabled: CONFIG_${option}" >&2
+            return 1
+        }
+    done
+    echo "Docker cgroup, namespace, seccomp and OverlayFS kernel features verified."
 }
 
 verify_core_kernel_filesystems() {
@@ -179,7 +205,12 @@ verify_core_firmware_packages() {
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
         dnsmasq-full kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
-        kmod-fs-f2fs kmod-fs-squashfs \
+        kmod-tcp-bbr \
+        kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
+        kmod-usb-acm kmod-usb-ehci kmod-usb-ohci \
+        kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
+        kmod-usb-storage kmod-usb-storage-extras kmod-usb-storage-uas \
+        kmod-usb2 kmod-usb3 kmod-usb-dwc3 kmod-usb-xhci-hcd \
         fullconenat-sonic luci-app-fullconenat-sonic; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
@@ -192,23 +223,34 @@ verify_core_firmware_packages() {
 
 verify_no_docker_and_modular_packages() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
-    local package
+    local pkg
 
-    if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman)[^=]*=(y|m)$' "$config_path"; then
-        echo "Docker/Dockerman package is selected in firmware configuration." >&2
-        grep -Ei '^CONFIG_PACKAGE_[^=]*(docker|dockerman)[^=]*=(y|m)$' "$config_path" >&2
-        return 1
+    if [[ "$Build_Variant" == "standard" ]]; then
+        if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)=(y|m)$' "$config_path"; then
+            echo "Docker runtime and management packages must be absent from standard firmware." >&2
+            return 1
+        fi
+        grep -q '^CONFIG_PACKAGE_kmod-veth=m$' "$config_path" || {
+            echo "kmod-veth must remain an optional APK in standard firmware." >&2
+            return 1
+        }
+    else
+        for pkg in docker dockerd containerd runc cgroupfs-mount \
+            kmod-br-netfilter kmod-veth \
+            kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft \
+            luci-app-dockerman luci-lib-docker; do
+            grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
+                echo "Docker dependency or Dockerman UI missing after defconfig: ${pkg}" >&2
+                return 1
+            }
+        done
     fi
 
-    for package in \
+    for pkg in \
         kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
-        kmod-tcp-bbr kmod-veth kmod-bonding kmod-dsa \
-        kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-ntfs3 kmod-fs-cifs kmod-fs-nfs \
+        kmod-bonding kmod-dsa kmod-fs-cifs kmod-fs-nfs \
         kmod-netlink-diag kmod-inet-diag kmod-tls kmod-tun \
-        kmod-usb-acm kmod-usb-ehci kmod-usb-ohci kmod-usb-serial-qualcomm \
-        kmod-usb-serial-option kmod-usb-serial-wwan kmod-usb-storage \
-        kmod-usb-storage-extras kmod-usb-storage-uas kmod-usb2 kmod-usb3 \
-        kmod-usb-dwc3 kmod-usb-xhci-hcd kmod-usb-printer kmod-usb-net \
+        kmod-usb-printer kmod-usb-net \
         kmod-usb-net-cdc-ncm kmod-usb-net-huawei-cdc-ncm kmod-usb-net-cdc-ether \
         kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim kmod-usb-net-rndis \
         kmod-usb-net-rtl8150 kmod-usb-net-rtl8152 kmod-usb-net-asix \
@@ -217,17 +259,38 @@ verify_no_docker_and_modular_packages() {
         rng-tools blkid htop fuse-utils ntfs3-mount openssh-sftp-server \
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
-        kmod-wireguard wireguard-tools luci-proto-wireguard \
-        luci-proto-qmi luci-proto-mbim luci-proto-relay uqmi libqmi umbim libmbim usb-modeswitch \
-        luci-app-quickfile luci-app-mini-diskmanager luci-app-hd-idle \
-        luci-app-p910nd luci-theme-argon luci-app-argon-config; do
-        grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path" || {
-            echo "Optional package must be built as standalone APK: ${package}" >&2
+        uqmi libqmi umbim libmbim usb-modeswitch; do
+        grep -q "^CONFIG_PACKAGE_${pkg}=m$" "$config_path" || {
+            echo "Optional package must be built as standalone APK: ${pkg}" >&2
             return 1
         }
     done
+    echo "Docker variant checks passed ($Build_Variant)."
+}
+verify_no_optional_plugins() {
+    local config_path="$BASE_PATH/../$BUILD_DIR/.config"
+    local package
 
-    echo "Docker exclusion and optional APK-only package checks passed."
+    # No add-on LuCI applications, themes or protocol integrations are preselected.
+    for package in \
+        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg \
+        luci-app-quickstart luci-app-lucky \
+        luci-app-oaf luci-app-adguardhome luci-app-passwall luci-app-homeproxy \
+        luci-app-openclash luci-app-v2raya luci-app-zerotier luci-app-easytier \
+        luci-app-sqm luci-app-upnp luci-app-autoreboot luci-app-smartdns \
+        luci-app-quickfile \
+        luci-app-mini-diskmanager luci-app-hd-idle luci-app-p910nd \
+        luci-theme-argon luci-app-argon-config \
+        luci-proto-relay luci-proto-qmi luci-proto-mbim luci-proto-wireguard \
+        kmod-wireguard wireguard-tools; do
+        if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
+            echo "Optional plugin must remain disabled: ${package}" >&2
+            grep -E "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path" >&2
+            return 1
+        fi
+    done
+
+    echo "Optional LuCI plugins, themes and protocol integrations are disabled."
 }
 
 verify_wifi_packages_config() {
@@ -355,7 +418,15 @@ preflight_sonic_fullcone() {
 apply_config() {
     \cp -f "$CONFIG_FILE" "$BASE_PATH/../$BUILD_DIR/.config"
 
-    # No Docker dependency overlay is applied to this firmware.
+    if [[ "$Build_Variant" == "docker" ]]; then
+        local docker_overlay="$BASE_PATH/configs/docker.config"
+        [ -s "$docker_overlay" ] || {
+            echo "Missing Docker overlay: $docker_overlay" >&2
+            return 1
+        }
+        cat "$docker_overlay" >> "$BASE_PATH/../$BUILD_DIR/.config"
+        echo "Applied Docker firmware overlay."
+    fi
 }
 
 fix_netfilter_kmod_clash() {
@@ -412,10 +483,6 @@ fix_netfilter_kmod_clash() {
     echo "Netfilter kmod clash workaround applied successfully"
 }
 
-if [[ -d action_build ]]; then
-    BUILD_DIR="action_build"
-fi
-
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
 
 remove_virtual_network_device_defaults
@@ -449,6 +516,7 @@ verify_nginx_webserver_config
 verify_wifi_packages_config
 verify_core_firmware_packages
 verify_no_docker_and_modular_packages
+verify_no_optional_plugins
 verify_virtual_interface_packages
 verify_ipv6_packages_config
 verify_kernel_partition_size
@@ -457,6 +525,7 @@ preflight_sonic_fullcone
 # Validate all selected patch series before starting the full build.
 make target/linux/prepare
 verify_core_kernel_filesystems
+verify_docker_kernel_config
 verify_virtual_interface_kernel_config
 make package/libs/libnftnl/prepare
 make package/network/utils/nftables/prepare
@@ -476,25 +545,38 @@ fi
 make download -j$(($(nproc) * 2))
 make -j$(($(nproc) + 1)) || make -j1 V=s
 
-# Verify the actual built image manifests contain none of the unwanted virtual-device providers.
+# Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(docker|dockerd|luci-app-dockerman|luci-lib-docker|kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
-        echo "Forbidden Docker/Dummy/GRE package found in image manifest: $manifest" >&2
-        grep -Ein '^(docker|dockerd|luci-app-dockerman|luci-lib-docker|kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest" >&2
+    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+        echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
         exit 1
     fi
-done < <(find "$TARGET_DIR" -type f -name '*.manifest' -print)
+    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)[[:space:]]' "$manifest"; then
+        echo "Docker package found in standard firmware manifest: $manifest" >&2
+        exit 1
+    fi
+    if [[ "$Build_Variant" == "docker" ]]; then
+        for pkg in docker dockerd containerd runc luci-app-dockerman luci-lib-docker; do
+            grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+                echo "Docker firmware manifest is missing $pkg: $manifest" >&2
+                exit 1
+            }
+        done
+    fi
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
-# Publish only the Wi-Fi-enabled build.
+# Preserve both variants in one release; prefix names to avoid collisions.
 FIRMWARE_DIR="$BASE_PATH/../firmware"
-\rm -rf "$FIRMWARE_DIR"
 mkdir -p "$FIRMWARE_DIR"
-find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec cp -f {} "$FIRMWARE_DIR/" \;
-
+find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec sh -c '
+    variant="$1"; outdir="$2"; shift 2
+    for file do
+        cp -f "$file" "$outdir/$variant-$(basename "$file")"
+    done
+' sh "$Build_Variant" "$FIRMWARE_DIR" {} +
 if find "$FIRMWARE_DIR" -maxdepth 1 -type f -iname '*nowifi*' | grep -q .; then
     echo "Error: NoWiFi artifact detected in firmware output." >&2
     exit 1
 fi
 
-echo "Wi-Fi-enabled firmware copied to: $FIRMWARE_DIR"
-
+echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"

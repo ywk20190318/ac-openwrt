@@ -7,16 +7,14 @@ update_feeds() {
     fi
 
     sed -i '/^src-link/d' "$FEEDS_PATH"
+    # Keep third-party application feeds out until an individual plugin is approved.
+    sed -i -E '/^[[:space:]]*src-git[[:space:]]+openwrt_packages([[:space:]]|$)/d' "$FEEDS_PATH"
+    rm -rf "$BUILD_DIR/feeds/openwrt_packages"
 
     # The video feed is desktop/graphics software and is not part of this router firmware.
     # Excluding it prevents Qt/Wayland Kconfig recursion and irrelevant host dependencies.
     sed -i -E '/^[[:space:]]*src-git[[:space:]]+video([[:space:]]|$)/d' "$FEEDS_PATH"
     rm -rf "$BUILD_DIR/feeds/video"
-
-    if ! grep -q "openwrt-packages" "$FEEDS_PATH"; then
-        [ -z "$(tail -c 1 "$FEEDS_PATH")" ] || echo "" >>"$FEEDS_PATH"
-        echo "src-git openwrt_packages https://github.com/kenzok8/openwrt-packages.git" >>"$FEEDS_PATH"
-    fi
 
     if [ ! -f "$BUILD_DIR/include/bpf.mk" ]; then
         touch "$BUILD_DIR/include/bpf.mk"
@@ -39,9 +37,6 @@ install_feeds() {
     echo "更新 feeds 索引..."
     ./scripts/feeds update -i
     
-    # 先安装 openwrt-packages 中的包
-    echo "安装 openwrt-packages 包..."
-    install_openwrt_packages
     
     # 安装其他 feeds 的包
     for dir in "$BUILD_DIR"/feeds/*; do
