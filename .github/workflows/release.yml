@@ -93,7 +93,8 @@ jobs:
           if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-passwall2|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-autoreboot|luci-app-ttyd|ttyd|luci-theme-argon|luci-app-argon-config|luci-app-dockerman|luci-lib-docker)=(y|m)$'
             echo "Excluded package remains selected."
             exit 1
-          fi          for item in \
+          fi
+          for item in \
             'CONFIG_PACKAGE_kmod-ath=y' \
             'CONFIG_PACKAGE_kmod-ath11k=y' \
             'CONFIG_PACKAGE_kmod-ath11k-ahb=y' \
