@@ -146,9 +146,10 @@ verify_docker_kernel_config() {
     local option
     for option in CGROUPS CGROUP_DEVICE CGROUP_FREEZER CGROUP_PIDS MEMCG \
         NAMESPACES NET_NS PID_NS UTS_NS IPC_NS USER_NS SECCOMP SECCOMP_FILTER \
+        NET_CLS_CGROUP CGROUP_NET_PRIO \
         FHANDLE OVERLAY_FS; do
-        grep -q "^CONFIG_\${option}=y$" "$kernel_config" || {
-            echo "Docker kernel feature is not enabled: CONFIG_\${option}" >&2
+        grep -q "^CONFIG_${option}=y$" "$kernel_config" || {
+            echo "Docker kernel feature is not enabled: CONFIG_${option}" >&2
             return 1
         }
     done
