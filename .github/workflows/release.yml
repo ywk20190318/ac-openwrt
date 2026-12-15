@@ -202,6 +202,8 @@ jobs:
           grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_docker_kernel_config' nn6000v2/scripts/build.sh
           grep -q 'verify_native_fullcone' nn6000v2/scripts/build.sh
+          grep -q 'verify_flow_offloading_defaults' nn6000v2/scripts/build.sh
+          grep -q 'configure_flow_offloading' nn6000v2/patches/991_custom_settings
           git diff --check
           echo "Static pre-build validation passed."
 
