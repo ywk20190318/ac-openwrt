@@ -220,9 +220,7 @@ verify_no_docker_and_modular_packages() {
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
         kmod-wireguard wireguard-tools luci-proto-wireguard \
-        luci-proto-qmi luci-proto-mbim luci-proto-relay uqmi libqmi umbim libmbim usb-modeswitch \
-        luci-app-quickfile luci-app-mini-diskmanager luci-app-hd-idle \
-        luci-app-p910nd luci-theme-argon luci-app-argon-config; do
+        uqmi libqmi umbim libmbim usb-modeswitch; do
         grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path" || {
             echo "Optional package must be built as standalone APK: ${package}" >&2
             return 1
@@ -230,6 +228,30 @@ verify_no_docker_and_modular_packages() {
     done
 
     echo "Docker exclusion, built-in core packages and optional APK-only package checks passed."
+}
+
+verify_no_optional_plugins() {
+    local config_path="$BASE_PATH/../$BUILD_DIR/.config"
+    local package
+
+    # No add-on LuCI applications, themes or protocol integrations are preselected.
+    for package in \
+        luci-app-store luci-app-istorex luci-app-quickstart luci-app-lucky \
+        luci-app-oaf luci-app-adguardhome luci-app-passwall luci-app-homeproxy \
+        luci-app-openclash luci-app-v2raya luci-app-zerotier luci-app-easytier \
+        luci-app-sqm luci-app-upnp luci-app-autoreboot luci-app-smartdns \
+        luci-app-dockerman luci-lib-docker luci-app-quickfile \
+        luci-app-mini-diskmanager luci-app-hd-idle luci-app-p910nd \
+        luci-theme-argon luci-app-argon-config \
+        luci-proto-relay luci-proto-qmi luci-proto-mbim luci-proto-wireguard; do
+        if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
+            echo "Optional plugin must remain disabled: ${package}" >&2
+            grep -E "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path" >&2
+            return 1
+        fi
+    done
+
+    echo "Optional LuCI plugins, themes and protocol integrations are disabled."
 }
 
 verify_wifi_packages_config() {
@@ -451,6 +473,7 @@ verify_nginx_webserver_config
 verify_wifi_packages_config
 verify_core_firmware_packages
 verify_no_docker_and_modular_packages
+verify_no_optional_plugins
 verify_virtual_interface_packages
 verify_ipv6_packages_config
 verify_kernel_partition_size
