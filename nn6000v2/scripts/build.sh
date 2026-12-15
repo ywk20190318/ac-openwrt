@@ -111,6 +111,53 @@ remove_virtual_network_device_defaults() {
     echo "Removed upstream NSS GRE/EoGRE default packages."
 }
 
+fix_nss_disabled_feature_detection() {
+    local drv_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-drv/Makefile"
+    local ecm_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-ecm/Makefile"
+
+    [[ -s "$drv_mk" && -s "$ecm_mk" ]] || {
+        echo "Qualcomm NSS driver/ECM Makefiles are missing." >&2
+        return 1
+    }
+
+    python3 - "$drv_mk" "$ecm_mk" <<'PY'
+from pathlib import Path
+import sys
+
+drv = Path(sys.argv[1])
+ecm = Path(sys.argv[2])
+
+old_drv = "ifeq ($(strip $(CONFIG_NSS_DRV_$(1)_ENABLE) $(foreach package,$(2),$(CONFIG_PACKAGE_$(package)))),)"
+new_drv = "ifeq ($(strip $(filter y m,$(CONFIG_NSS_DRV_$(1)_ENABLE) $(foreach package,$(2),$(CONFIG_PACKAGE_$(package))))),)"
+old_ecm = "ifneq ($(CONFIG_PACKAGE_kmod-gre)$(CONFIG_PACKAGE_kmod-gre6),)"
+new_ecm = "ifneq ($(filter y m,$(CONFIG_PACKAGE_kmod-gre) $(CONFIG_PACKAGE_kmod-gre6)),)"
+
+drv_text = drv.read_text()
+ecm_text = ecm.read_text()
+if old_drv in drv_text:
+    drv_text = drv_text.replace(old_drv, new_drv)
+elif new_drv not in drv_text:
+    raise SystemExit("Unrecognized NSS driver feature-detection logic; refusing unsafe patch.")
+if old_ecm in ecm_text:
+    ecm_text = ecm_text.replace(old_ecm, new_ecm)
+elif new_ecm not in ecm_text:
+    raise SystemExit("Unrecognized NSS ECM GRE feature-detection logic; refusing unsafe patch.")
+drv.write_text(drv_text)
+ecm.write_text(ecm_text)
+PY
+
+    grep -Fq '$(filter y m,$(CONFIG_NSS_DRV_$(1)_ENABLE)' "$drv_mk" || {
+        echo "NSS driver feature-detection fix was not applied." >&2
+        return 1
+    }
+    grep -Fq '$(filter y m,$(CONFIG_PACKAGE_kmod-gre) $(CONFIG_PACKAGE_kmod-gre6))' "$ecm_mk" || {
+        echo "NSS ECM GRE feature-detection fix was not applied." >&2
+        return 1
+    }
+
+    echo "NSS feature detection now treats only y/m package selections as enabled; disabled GRE cannot be re-enabled by explicit n values."
+}
+
 verify_virtual_interface_packages() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local network_script="$BASE_PATH/patches/992_network_config.sh"
@@ -457,6 +504,7 @@ fix_netfilter_kmod_clash() {
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
 
 remove_virtual_network_device_defaults
+fix_nss_disabled_feature_detection
 
 apply_config
 fix_netfilter_kmod_clash
