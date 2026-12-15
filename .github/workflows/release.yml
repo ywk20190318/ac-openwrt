@@ -100,7 +100,7 @@ jobs:
             echo "Removed plugin integration remains in build scripts."
             exit 1
           fi
-          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-sqm|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-quickfile|luci-app-mini-diskmanager|luci-app-hd-idle|luci-app-p910nd|luci-theme-argon|luci-app-argon-config|luci-proto-relay|luci-proto-qmi|luci-proto-mbim|luci-proto-wireguard|kmod-wireguard|wireguard-tools|luci-app-upnp|luci-app-autoreboot|luci-app-dockerman|luci-lib-docker|kmod-nft-fullcone|kmod-nft-nat6)=(y|m)
+          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-sqm|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-quickfile|luci-app-mini-diskmanager|luci-app-hd-idle|luci-app-p910nd|luci-theme-argon|luci-app-argon-config|luci-proto-relay|luci-proto-qmi|luci-proto-mbim|luci-proto-wireguard|kmod-wireguard|wireguard-tools|luci-app-upnp|luci-app-autoreboot|luci-app-dockerman|luci-lib-docker)=(y|m)
             echo "Removed or invalid package remains selected."
             exit 1
           fi
@@ -134,8 +134,12 @@ jobs:
             'CONFIG_PACKAGE_kmod-usb3=y' \
             'CONFIG_PACKAGE_kmod-usb-dwc3=y' \
             'CONFIG_PACKAGE_kmod-usb-xhci-hcd=y' \
-            'CONFIG_PACKAGE_fullconenat-sonic=y' \
-            'CONFIG_PACKAGE_luci-app-fullconenat-sonic=y' \
+            'CONFIG_PACKAGE_kmod-nft-fullcone=y' \
+            'CONFIG_PACKAGE_kmod-nft-nat6=y' \
+            'CONFIG_PACKAGE_kmod-nft-offload=y' \
+            'CONFIG_PACKAGE_kmod-nft-bridge=y' \
+            'CONFIG_PACKAGE_kmod-nft-queue=y' \
+            'CONFIG_PACKAGE_kmod-nft-netdev=y' \
             'CONFIG_IPV6=y' \
             'CONFIG_PACKAGE_kmod-nf-nat6=y' \
             'CONFIG_PACKAGE_kmod-nf-log6=y' \
@@ -199,7 +203,7 @@ jobs:
           grep -q 'verify_core_firmware_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_docker_kernel_config' nn6000v2/scripts/build.sh
-          grep -q 'preflight_sonic_fullcone' nn6000v2/scripts/build.sh
+          grep -q 'verify_native_fullcone' nn6000v2/scripts/build.sh
           git diff --check
           echo "Static pre-build validation passed."
 
