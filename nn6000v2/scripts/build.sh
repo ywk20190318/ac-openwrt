@@ -272,7 +272,7 @@ verify_no_docker_and_modular_packages() {
         kmod-usb-net-rtl8150 kmod-usb-net-rtl8152 kmod-usb-net-asix \
         kmod-usb-net-asix-ax88179 kmod-usb-net-cdc-eem kmod-usb-net-cdc-subset \
         kmod-usb-net-ipheth kmod-usb-net-sierrawireless \
-        rng-tools blkid htop fuse-utils ntfs3-mount openssh-sftp-server \
+        rng-tools htop fuse-utils ntfs3-mount openssh-sftp-server \
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
         uqmi libqmi umbim libmbim usb-modeswitch; do
