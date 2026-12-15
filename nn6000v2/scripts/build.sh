@@ -211,7 +211,7 @@ verify_core_firmware_packages() {
         kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
         kmod-usb-storage kmod-usb-storage-extras kmod-usb-storage-uas \
         kmod-usb2 kmod-usb3 kmod-usb-dwc3 kmod-usb-xhci-hcd \
-        fullconenat-sonic luci-app-fullconenat-sonic; do
+        kmod-nft-fullcone kmod-nft-nat6 kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
             return 1
@@ -247,7 +247,6 @@ verify_no_docker_and_modular_packages() {
     fi
 
     for pkg in \
-        kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
         kmod-bonding kmod-dsa kmod-fs-cifs kmod-fs-nfs \
         kmod-netlink-diag kmod-inet-diag kmod-tls kmod-tun \
         kmod-usb-printer kmod-usb-net \
@@ -341,79 +340,25 @@ verify_ipv6_packages_config() {
     echo "IPv6 base packages and optional ABI-matched APK modules verified."
 }
 
-preflight_sonic_fullcone() {
+verify_native_fullcone() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
-    local backend_dir="$BASE_PATH/../$BUILD_DIR/package/network/utils/fullconenat-sonic"
-    local luci_dir="$BASE_PATH/../$BUILD_DIR/package/emortal/luci-app-fullconenat-sonic"
-    local fw4_patch="$BASE_PATH/../$BUILD_DIR/package/network/config/firewall4/patches/004-independent-ipv6.patch"
-    local required
+    local package
 
-    grep -q '^CONFIG_PACKAGE_fullconenat-sonic=y$' "$config_path" || {
-        echo "The upstream SONiC FullCone backend package is not selected." >&2
-        return 1
-    }
-    grep -q '^CONFIG_PACKAGE_luci-app-fullconenat-sonic=y$' "$config_path" || {
-        echo "The SONiC FullCone LuCI package is not selected." >&2
-        return 1
-    }
-    grep -q '^CONFIG_PACKAGE_kmod-nft-nat=y$' "$config_path" || {
-        echo "kmod-nft-nat is required by the SONiC FullCone backend." >&2
-        return 1
-    }
-
-    [ -s "$backend_dir/Makefile" ] || {
-        echo "Missing upstream SONiC backend package Makefile." >&2
-        return 1
-    }
-    grep -q 'CONFIG_NF_NAT_FULLCONE=y' "$backend_dir/Makefile" || {
-        echo "SONiC backend Makefile does not enable CONFIG_NF_NAT_FULLCONE." >&2
-        return 1
-    }
-    [ -s "$luci_dir/Makefile" ] || {
-        echo "Missing upstream SONiC LuCI package Makefile." >&2
-        return 1
-    }
-
-    for required in \
-        001-integrate-firewall-zones.patch \
-        002-disable-routing-nat-offload.patch; do
-        [ -s "$luci_dir/patches/$required" ] || {
-            echo "Missing upstream SONiC LuCI patch: $required" >&2
+    for package in \
+        kmod-nft-fullcone kmod-nft-nat kmod-nft-nat6 \
+        kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev; do
+        grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
+            echo "Required native nftables FullCone package is missing: ${package}" >&2
             return 1
         }
     done
-    [ -s "$fw4_patch" ] && grep -q 'fullcone6' "$fw4_patch" || {
-        echo "Independent IPv6 FullCone firewall4 patch is missing or incomplete." >&2
-        return 1
-    }
-    [ -s "$BASE_PATH/patches/fullcone/luci-app-fullconenat-sonic/fullconenat-sonic.js" ] || {
-        echo "Independent IPv4/IPv6 LuCI controller is missing." >&2
-        return 1
-    }
 
-    grep -Fq 'if (defs.fullcone || defs.fullcone6)' "$fw4_patch" || {
-        echo "FullCone capability probing must cover both IPv4 and IPv6." >&2
-        return 1
-    }
-    grep -Fq 'tools.fullconenat-sonic' "$luci_dir/patches/001-integrate-firewall-zones.patch" || {
-        echo "LuCI firewall page does not load the independent FullCone controls." >&2
-        return 1
-    }
-    grep -Fq 'fullcone.addGlobal(s)' "$luci_dir/patches/001-integrate-firewall-zones.patch" || {
-        echo "LuCI global IPv4/IPv6 FullCone controls are not integrated." >&2
-        return 1
-    }
-    grep -Fq 'fullcone.addZone(s)' "$luci_dir/patches/001-integrate-firewall-zones.patch" || {
-        echo "LuCI per-zone IPv4/IPv6 FullCone controls are not integrated." >&2
-        return 1
-    }
-
-    if grep -Eq '^CONFIG_PACKAGE_kmod-(nft-fullcone|nft-nat6)=y$' "$config_path"; then
-        echo "Obsolete standalone FullCone kmod remains selected." >&2
+    if grep -Eq '^CONFIG_PACKAGE_(fullconenat-sonic|luci-app-fullconenat-sonic)=(y|m)$' "$config_path"; then
+        echo "SONiC FullCone packages must not be selected with the native backend." >&2
         return 1
     fi
 
-    echo "Upstream SONiC FullCone backend and independent IPv4/IPv6 LuCI preflight passed."
+    echo "Native nftables FullCone package set verified."
 }
 apply_config() {
     \cp -f "$CONFIG_FILE" "$BASE_PATH/../$BUILD_DIR/.config"
@@ -520,7 +465,7 @@ verify_no_optional_plugins
 verify_virtual_interface_packages
 verify_ipv6_packages_config
 verify_kernel_partition_size
-preflight_sonic_fullcone
+verify_native_fullcone
 
 # Validate all selected patch series before starting the full build.
 make target/linux/prepare
@@ -530,8 +475,6 @@ verify_virtual_interface_kernel_config
 make package/libs/libnftnl/prepare
 make package/network/utils/nftables/prepare
 make package/network/config/firewall4/prepare
-make package/network/utils/fullconenat-sonic/prepare
-make package/emortal/luci-app-fullconenat-sonic/prepare
 
 if [[ $Build_Mod == "debug" ]]; then
     exit 0
