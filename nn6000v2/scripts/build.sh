@@ -179,7 +179,12 @@ verify_core_firmware_packages() {
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
         dnsmasq-full kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
-        kmod-fs-f2fs kmod-fs-squashfs \
+        kmod-tcp-bbr \
+        kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
+        kmod-usb-acm kmod-usb-ehci kmod-usb-ohci \
+        kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
+        kmod-usb-storage kmod-usb-storage-extras kmod-usb-storage-uas \
+        kmod-usb2 kmod-usb3 kmod-usb-dwc3 kmod-usb-xhci-hcd \
         fullconenat-sonic luci-app-fullconenat-sonic; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
@@ -202,13 +207,10 @@ verify_no_docker_and_modular_packages() {
 
     for package in \
         kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
-        kmod-tcp-bbr kmod-veth kmod-bonding kmod-dsa \
-        kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-ntfs3 kmod-fs-cifs kmod-fs-nfs \
+        kmod-veth kmod-bonding kmod-dsa \
+        kmod-fs-cifs kmod-fs-nfs \
         kmod-netlink-diag kmod-inet-diag kmod-tls kmod-tun \
-        kmod-usb-acm kmod-usb-ehci kmod-usb-ohci kmod-usb-serial-qualcomm \
-        kmod-usb-serial-option kmod-usb-serial-wwan kmod-usb-storage \
-        kmod-usb-storage-extras kmod-usb-storage-uas kmod-usb2 kmod-usb3 \
-        kmod-usb-dwc3 kmod-usb-xhci-hcd kmod-usb-printer kmod-usb-net \
+        kmod-usb-printer kmod-usb-net \
         kmod-usb-net-cdc-ncm kmod-usb-net-huawei-cdc-ncm kmod-usb-net-cdc-ether \
         kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim kmod-usb-net-rndis \
         kmod-usb-net-rtl8150 kmod-usb-net-rtl8152 kmod-usb-net-asix \
@@ -227,7 +229,7 @@ verify_no_docker_and_modular_packages() {
         }
     done
 
-    echo "Docker exclusion and optional APK-only package checks passed."
+    echo "Docker exclusion, built-in core packages and optional APK-only package checks passed."
 }
 
 verify_wifi_packages_config() {
