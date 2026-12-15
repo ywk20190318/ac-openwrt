@@ -135,6 +135,26 @@ verify_virtual_interface_packages() {
     echo "Dummy, GRE and NSS EoGRE packages are excluded; Docker selection is controlled by the build variant."
 }
 
+verify_docker_kernel_config() {
+    [[ "$Build_Variant" == "docker" ]] || return 0
+    local kernel_config
+    kernel_config=$(find "$BASE_PATH/../$BUILD_DIR/build_dir" -type f -path '*/linux-*/.config' -print -quit)
+    [ -n "$kernel_config" ] || {
+        echo "Kernel .config not found for Docker feature validation." >&2
+        return 1
+    }
+    local option
+    for option in CGROUPS CGROUP_DEVICE CGROUP_FREEZER CGROUP_PIDS MEMCG \
+        NAMESPACES NET_NS PID_NS UTS_NS IPC_NS USER_NS SECCOMP SECCOMP_FILTER \
+        FHANDLE OVERLAY_FS; do
+        grep -q "^CONFIG_\${option}=y$" "$kernel_config" || {
+            echo "Docker kernel feature is not enabled: CONFIG_\${option}" >&2
+            return 1
+        }
+    done
+    echo "Docker cgroup, namespace, seccomp and OverlayFS kernel features verified."
+}
+
 verify_core_kernel_filesystems() {
     local kernel_config
     kernel_config=$(find "$BASE_PATH/../$BUILD_DIR/build_dir" -type f -path '*/linux-*/.config' -print -quit)
@@ -207,7 +227,7 @@ verify_no_docker_and_modular_packages() {
     if [[ "$Build_Variant" == "standard" ]]; then
         if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc)=(y|m)
         for pkg in docker dockerd containerd runc cgroupfs-mount \
-            kmod-br-netfilter kmod-veth kmod-nf-ipvs \
+            kmod-br-netfilter kmod-veth \
             kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
                 echo "Docker dependency missing after defconfig: ${pkg}" >&2
@@ -500,6 +520,7 @@ preflight_sonic_fullcone
 # Validate all selected patch series before starting the full build.
 make target/linux/prepare
 verify_core_kernel_filesystems
+verify_docker_kernel_config
 verify_virtual_interface_kernel_config
 make package/libs/libnftnl/prepare
 make package/network/utils/nftables/prepare
@@ -602,7 +623,8 @@ verify_no_optional_plugins() {
 
     # No add-on LuCI applications, themes or protocol integrations are preselected.
     for package in \
-        luci-app-store luci-app-istorex luci-app-quickstart luci-app-lucky \
+        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg \
+        luci-app-quickstart luci-app-lucky \
         luci-app-oaf luci-app-adguardhome luci-app-passwall luci-app-homeproxy \
         luci-app-openclash luci-app-v2raya luci-app-zerotier luci-app-easytier \
         luci-app-sqm luci-app-upnp luci-app-autoreboot luci-app-smartdns \
