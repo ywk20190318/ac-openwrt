@@ -155,6 +155,7 @@ jobs:
             'CONFIG_PACKAGE_docker=n' \
             'CONFIG_PACKAGE_dockerd=n' \
             'CONFIG_PACKAGE_luci-app-dockerman=n' \
+            'CONFIG_PACKAGE_luci-lib-docker=n' \
             'CONFIG_PACKAGE_luci-app-store=n' \
             'CONFIG_PACKAGE_luci-app-istorex=n' \
             'CONFIG_PACKAGE_taskd=n' \
@@ -193,8 +194,8 @@ jobs:
             'CONFIG_KERNEL_SECCOMP_FILTER=y' \
             'CONFIG_KERNEL_FHANDLE=y' \
             'CONFIG_KERNEL_OVERLAY_FS=y' \
-            'CONFIG_PACKAGE_luci-app-dockerman=n' \
-            'CONFIG_PACKAGE_luci-lib-docker=n' \
+            'CONFIG_PACKAGE_luci-app-dockerman=y' \
+            'CONFIG_PACKAGE_luci-lib-docker=y' \
           do grep -qx "$item" "$DOCKER_CONFIG" || { echo "Missing Docker overlay option: $item"; exit 1; }; done
           grep -q 'verify_core_firmware_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
@@ -290,7 +291,7 @@ jobs:
             echo "- LAN：10.0.0.1"
             echo "- Web 管理：LuCI / Nginx（Bootstrap 默认主题）"
             echo "- 标准版：不含 Docker、iStore、Argon 及第三方应用商店"
-            echo "- Docker 版：包含 Docker Engine / dockerd，未预装 Dockerman LuCI 插件"
+            echo "- Docker 版：包含 Docker Engine / dockerd，并包含 Dockerman LuCI 管理界面"
           } > release_body.txt
 
       - name: Publish release
