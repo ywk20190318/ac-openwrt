@@ -7,6 +7,13 @@ update_feeds() {
     fi
 
     sed -i '/^src-link/d' "$FEEDS_PATH"
+
+    # The project explicitly uses the kenzok8 openwrt-packages feed for
+    # approved third-party packages such as QuickFile. Keep it as a named
+    # feed so package selection remains controlled by the device .config.
+    if ! grep -Eq '^[[:space:]]*src-git[[:space:]]+openwrt_packages([[:space:]]|$)' "$FEEDS_PATH"; then
+        printf '%s\n' 'src-git openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' >> "$FEEDS_PATH"
+    fi
     # Enable openwrt_packages so approved LuCI applications and their dependencies
     # are available as buildable APKs. Package selection remains controlled by .config.
     # The video feed is desktop/graphics software and is not part of this router firmware.
