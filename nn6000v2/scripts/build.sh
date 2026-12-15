@@ -348,11 +348,11 @@ verify_flow_offloading_defaults() {
         echo "nftables software flow offloading default is missing." >&2
         return 1
     }
-    grep -q 'flow_offloading_hw=0' "$settings_script" || {
-        echo "Hardware flow offloading must remain disabled without a verified NSS/ECM datapath." >&2
+    if grep -q 'flow_offloading_hw=' "$settings_script"; then
+        echo "Do not force the hardware-offload flag before validating the Qualcomm NSS/ECM path." >&2
         return 1
-    }
-    echo "Software flow offloading is enabled by default; hardware offloading remains disabled."
+    fi
+    echo "Software flow offloading is enabled; the upstream hardware-offload setting is preserved."
 }
 
 verify_native_fullcone() {
