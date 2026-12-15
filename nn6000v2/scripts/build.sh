@@ -215,7 +215,8 @@ verify_core_firmware_packages() {
         kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
         kmod-usb-storage kmod-usb-storage-extras kmod-usb-storage-uas \
         kmod-usb2 kmod-usb3 kmod-usb-dwc3 kmod-usb-xhci-hcd \
-        kmod-nft-fullcone kmod-nft-nat6 kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev; do
+        kmod-nft-fullcone kmod-nft-nat6 kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
+        kmod-tun kmod-wireguard kmod-sched-core kmod-sched-cake kmod-ifb kmod-sched-ctinfo; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
             return 1
@@ -252,7 +253,7 @@ verify_no_docker_and_modular_packages() {
 
     for pkg in \
         kmod-bonding kmod-dsa kmod-fs-cifs kmod-fs-nfs \
-        kmod-netlink-diag kmod-inet-diag kmod-tls kmod-tun \
+        kmod-netlink-diag kmod-inet-diag kmod-tls \
         kmod-usb-printer kmod-usb-net \
         kmod-usb-net-cdc-ncm kmod-usb-net-huawei-cdc-ncm kmod-usb-net-cdc-ether \
         kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim kmod-usb-net-rndis \
@@ -272,30 +273,25 @@ verify_no_docker_and_modular_packages() {
 }
 verify_no_optional_plugins() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
-    local package
-
-    # No add-on LuCI applications, themes or protocol integrations are preselected.
-    for package in \
+    local pkg
+    for pkg in \
         luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg \
-        luci-app-quickstart luci-app-lucky \
-        luci-app-oaf luci-app-adguardhome luci-app-passwall luci-app-homeproxy \
-        luci-app-openclash luci-app-v2raya luci-app-zerotier luci-app-easytier \
-        luci-app-sqm luci-app-upnp luci-app-autoreboot luci-app-smartdns \
-        luci-app-quickfile \
-        luci-app-mini-diskmanager luci-app-hd-idle luci-app-p910nd \
-        luci-theme-argon luci-app-argon-config \
-        luci-proto-relay luci-proto-qmi luci-proto-mbim luci-proto-wireguard \
-        kmod-wireguard wireguard-tools; do
-        if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
-            echo "Optional plugin must remain disabled: ${package}" >&2
-            grep -E "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path" >&2
-            return 1
-        fi
+        luci-app-quickstart luci-app-lucky luci-app-oaf luci-app-adguardhome \
+        luci-app-passwall luci-app-passwall2 luci-app-homeproxy luci-app-v2raya \
+        luci-app-zerotier luci-app-easytier luci-app-tailscale luci-app-smartdns \
+        luci-app-autoreboot luci-theme-argon luci-app-argon-config luci-app-ttyd ttyd; do
+        grep -Eq "^CONFIG_PACKAGE_${pkg}=(y|m)$" "$config_path" && { echo "Excluded plugin selected: ${pkg}" >&2; return 1; }
     done
-
-    echo "Optional LuCI plugins, themes and protocol integrations are disabled."
+    for spec in \
+        luci-app-openclash=y luci-app-diskman=y luci-app-quickfile=y vlmcsd=y luci-app-vlmcsd=y \
+        pbr=m luci-app-pbr=m miniupnpd-nftables=m luci-app-upnp=m sqm-scripts=m luci-app-sqm=m \
+        wireguard-tools=m luci-proto-wireguard=m igmpproxy=m omcproxy=m udpxy=m; do
+        pkg="${spec%%=*}"
+        expected="${spec#*=}"
+        grep -qx "CONFIG_PACKAGE_${pkg}=${expected}" "$config_path" || { echo "Requested package missing/wrong: ${pkg}=${expected}" >&2; return 1; }
+    done
+    echo "Requested plugin selection and explicit exclusions verified."
 }
-
 verify_wifi_packages_config() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local package
