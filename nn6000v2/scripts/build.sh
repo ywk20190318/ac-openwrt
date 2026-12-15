@@ -113,7 +113,19 @@ remove_virtual_network_device_defaults() {
 
 verify_virtual_interface_packages() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
+    local network_script="$BASE_PATH/patches/992_network_config.sh"
     local package
+
+    # Package/kernel exclusions prevent device creation; also require first-boot
+    # cleanup of stale UCI device/interface entries so LuCI cannot list them.
+    grep -q '^remove_forbidden_virtual_devices()' "$network_script" || {
+        echo "First-boot dummy0/erspan0 UCI cleanup is missing." >&2
+        return 1
+    }
+    grep -q 'dummy0|erspan0' "$network_script" || {
+        echo "Forbidden virtual device names are not covered by UCI cleanup." >&2
+        return 1
+    }
 
     for package in \
         kmod-dummy kmod-gre kmod-gre6 \
