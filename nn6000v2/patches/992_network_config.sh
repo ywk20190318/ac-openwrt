@@ -11,13 +11,13 @@
 WIFI_5G_SSID="500/5"
 WIFI_5G_KEY="88888888"
 WIFI_5G_CHANNEL=157
-WIFI_5G_TXPOWER=24
+WIFI_5G_TXPOWER=18
 
 # 2.4GHz
 WIFI_2G_SSID="500/5"
 WIFI_2G_KEY="88888888"
 WIFI_2G_CHANNEL=auto
-WIFI_2G_TXPOWER=22
+WIFI_2G_TXPOWER=18
 
 board_name=$(cat /tmp/sysinfo/board_name 2>/dev/null)
 wifi_changed=0
@@ -72,7 +72,7 @@ EOF
     fi
 
     wifi_changed=1
-    echo "WiFi: radio${radio} 初始化完成（${band}, channel=${channel}）"
+    echo "WiFi: radio${radio} 初始化完成（${band}, channel=${channel}, txpower=${txpower} dBm）"
 }
 
 link_nn6000v2_wifi_cfg() {
