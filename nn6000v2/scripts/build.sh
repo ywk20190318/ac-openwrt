@@ -203,7 +203,8 @@ verify_core_firmware_packages() {
         kmod-ath kmod-ath11k kmod-ath11k-ahb \
         ath11k-firmware-ipq6018-ddwrt ath11k-firmware-qcn9074-ddwrt \
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
-        dnsmasq-full ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe \
+        dnsmasq-full ppp ppp-mod-pppoe luci-proto-ppp luci-proto-ipv6 \
+        kmod-ppp kmod-pppox kmod-pppoe \
         kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
         kmod-8021q kmod-tcp-bbr \
