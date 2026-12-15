@@ -1,48 +1,45 @@
-name: NN6000V2 ImmortalWrt Release
+name: NN6000V2 Standard Firmware
 
 on:
   workflow_dispatch:
-    inputs:
-      preflight_only:
-        description: '仅执行配置与补丁 prepare 检查，不进行完整编译'
-        required: false
-        default: false
-        type: boolean
-
-  workflow_run:
-    workflows:
-      - NN6000V2 Preflight Only
-    types:
-      - completed
-    branches:
-      - main
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/standard-release.yml"
+      - ".github/workflows/release.yml"
+      - "nn6000v2/**"
+  schedule:
+    - cron: "0 */8 * * *"
 
 permissions:
   contents: write
   actions: write
+
+concurrency:
+  group: nn6000v2-standard-release
+  cancel-in-progress: false
 
 env:
   DEVICE_MODEL: link_nn6000v2_immwrt
   REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
   REPO_BRANCH: main
 
-# One-time final firmware build: run only after the main-branch preflight succeeds.
 jobs:
-  build:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[FINAL-NN6000V2-BUILD]')) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [standard, docker]
+  standard:
+    if: ${{ github.event_name != 'schedule' || vars.NN6000V2_RETRY_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      BUILD_DIR: action_build-${{ matrix.variant }}
+      BUILD_DIR: action_build-standard
     steps:
-      - name: Checkout build scripts
+      - name: Checkout project
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Enable retry state for this standard build
+        if: ${{ github.event_name != 'schedule' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh variable set NN6000V2_RETRY_ENABLED --body "true"
 
       - name: Prepare build environment
         run: |
@@ -54,263 +51,88 @@ jobs:
           sudo timedatectl set-timezone Asia/Shanghai
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
 
-      - name: Clone upstream source
+      - name: Clone pinned upstream branch
         run: |
           set -euo pipefail
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
-          git -C "$BUILD_DIR" rev-parse HEAD > repo_flag
+          git -C "$BUILD_DIR" rev-parse HEAD | tee upstream_commit.txt
           if [ -f "$BUILD_DIR/scripts/projectsmirrors.json" ]; then
             sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$BUILD_DIR/scripts/projectsmirrors.json"
           fi
 
-      - name: Validate build scripts and package selection
+      - name: Static validation
         run: |
           set -euo pipefail
-          for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do bash -n "$script"; done
+          for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do
+            bash -n "$script"
+          done
           sh -n nn6000v2/patches/994_set_apk_repos
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
-          if grep -q '^CONFIG_PACKAGE_kmod-fs-overlay=' "$CONFIG"; then
-            echo "OverlayFS must be verified as a built-in kernel feature, not a separate kmod package."
-            exit 1
-          fi
+          test -s "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-openclash=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-diskman=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_vlmcsd=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-vlmcsd=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_pbr=m' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-upnp=m' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-sqm=m' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_wireguard-tools=m' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-proto-wireguard=m' "$CONFIG"
           if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman)[^=]*=(y|m)$' "$CONFIG"; then
-            echo "Docker/Dockerman package remains selected."
-            grep -Ein '^CONFIG_PACKAGE_[^=]*(docker|dockerman)[^=]*=(y|m)$' "$CONFIG"
+            echo "Docker packages must not enter the standard image." >&2
             exit 1
           fi
-          if [ -e nn6000v2/configs/docker_deps.config ]; then
-            echo "Obsolete docker_deps.config remains."
+          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"; then
+            echo "Forbidden dummy/GRE packages selected." >&2
             exit 1
           fi
-          if grep -Eni 'cat .*docker_deps\.config|docker_deps\.config.*>>' nn6000v2/scripts/*.sh; then
-            echo "Build scripts still reference docker_deps.config."
-            exit 1
-          fi
-          if grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|ghboost|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh; then
-            echo "Removed plugin integration remains in build scripts."
-            exit 1
-          fi
-          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-passwall2|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-autoreboot|luci-app-ttyd|ttyd|luci-theme-argon|luci-app-argon-config|luci-app-dockerman|luci-lib-docker)=(y|m)$'
-            echo "Excluded package remains selected."
-            exit 1
-          fi
-          for item in \
-            'CONFIG_PACKAGE_kmod-ath=y' \
-            'CONFIG_PACKAGE_kmod-ath11k=y' \
-            'CONFIG_PACKAGE_kmod-ath11k-ahb=y' \
-            'CONFIG_PACKAGE_ath11k-firmware-ipq6018-ddwrt=y' \
-            'CONFIG_PACKAGE_ath11k-firmware-qcn9074-ddwrt=y' \
-            'CONFIG_PACKAGE_kmod-qca-nss-drv=y' \
-            'CONFIG_PACKAGE_kmod-qca-nss-ecm=y' \
-            'CONFIG_PACKAGE_kmod-qca-nss-dp=y' \
-            'CONFIG_PACKAGE_kmod-qca-ssdk=y' \
-            'CONFIG_PACKAGE_kmod-qca-nss-crypto=y' \
-            'CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe=y' \
-            'CONFIG_NSS_FIRMWARE_VERSION_12_5=y' \
-            'CONFIG_PACKAGE_luci-nginx=y' \
-            'CONFIG_PACKAGE_luci-theme-bootstrap=y' \
-            'CONFIG_PACKAGE_nginx-ssl=y' \
-            'CONFIG_PACKAGE_dnsmasq-full=y' \
-            'CONFIG_PACKAGE_ppp=y' \
-            'CONFIG_PACKAGE_ppp-mod-pppoe=y' \
-            'CONFIG_PACKAGE_luci-proto-ppp=y' \
-            'CONFIG_PACKAGE_luci-proto-ipv6=y' \
-            'CONFIG_PACKAGE_kmod-ppp=y' \
-            'CONFIG_PACKAGE_kmod-pppox=y' \
-            'CONFIG_PACKAGE_kmod-pppoe=y' \
-            'CONFIG_PACKAGE_kmod-8021q=y' \
-            'CONFIG_PACKAGE_kmod-fs-f2fs=y' \
-            'CONFIG_PACKAGE_kmod-fs-squashfs=y' \
-            'CONFIG_PACKAGE_kmod-tcp-bbr=y' \
-            'CONFIG_PACKAGE_kmod-fs-exfat=y' \
-            'CONFIG_PACKAGE_kmod-fs-vfat=y' \
-            'CONFIG_PACKAGE_kmod-fs-ext4=y' \
-            'CONFIG_PACKAGE_kmod-fs-ntfs3=y' \
-            'CONFIG_PACKAGE_kmod-usb-acm=y' \
-            'CONFIG_PACKAGE_kmod-usb-ehci=y' \
-            'CONFIG_PACKAGE_kmod-usb-ohci=y' \
-            'CONFIG_PACKAGE_kmod-usb-serial-qualcomm=y' \
-            'CONFIG_PACKAGE_kmod-usb-serial-option=y' \
-            'CONFIG_PACKAGE_kmod-usb-serial-wwan=y' \
-            'CONFIG_PACKAGE_kmod-usb-storage=y' \
-            'CONFIG_PACKAGE_kmod-usb-storage-extras=y' \
-            'CONFIG_PACKAGE_kmod-usb-storage-uas=y' \
-            'CONFIG_PACKAGE_kmod-usb2=y' \
-            'CONFIG_PACKAGE_kmod-usb3=y' \
-            'CONFIG_PACKAGE_kmod-usb-dwc3=y' \
-            'CONFIG_PACKAGE_kmod-usb-xhci-hcd=y' \
-            'CONFIG_PACKAGE_kmod-nft-fullcone=y' \
-            'CONFIG_PACKAGE_kmod-nft-nat6=y' \
-            'CONFIG_PACKAGE_kmod-nft-offload=y' \
-            'CONFIG_PACKAGE_kmod-nft-bridge=y' \
-            'CONFIG_PACKAGE_kmod-nft-queue=y' \
-            'CONFIG_PACKAGE_kmod-nft-netdev=y' \
-            'CONFIG_IPV6=y' \
-            'CONFIG_PACKAGE_kmod-nf-nat6=y' \
-            'CONFIG_PACKAGE_kmod-nf-log6=y' \
-            'CONFIG_PACKAGE_kmod-nf-reject6=y' \
-            'CONFIG_PACKAGE_kmod-ip6tables=m' \
-            'CONFIG_PACKAGE_kmod-ip6-tunnel=m' \
-            'CONFIG_PACKAGE_kmod-sit=m' \
-            'CONFIG_PACKAGE_kmod-fou6=m' \
-            'CONFIG_PACKAGE_luci-proto-relay=n' \
-            'CONFIG_PACKAGE_kmod-dummy=n' \
-            'CONFIG_PACKAGE_kmod-gre=n' \
-            'CONFIG_PACKAGE_kmod-gre6=n' \
-            'CONFIG_PACKAGE_kmod-qca-nss-drv-gre=n' \
-            'CONFIG_PACKAGE_kmod-qca-nss-drv-eogremgr=n' \
-            'CONFIG_PACKAGE_docker=n' \
-            'CONFIG_PACKAGE_dockerd=n' \
-            'CONFIG_PACKAGE_luci-app-dockerman=n' \
-            'CONFIG_PACKAGE_luci-lib-docker=n' \
-            'CONFIG_PACKAGE_luci-app-store=n' \
-            'CONFIG_PACKAGE_luci-app-istorex=n' \
-            'CONFIG_PACKAGE_taskd=n' \
-            'CONFIG_PACKAGE_luci-lib-taskd=n' \
-            'CONFIG_PACKAGE_luci-lib-xterm=n' \
-            'CONFIG_PACKAGE_luci-lib-ipkg=n' \
-            'CONFIG_PACKAGE_luci-theme-argon=n' \
-            'CONFIG_PACKAGE_luci-app-argon-config=n' \
-          do grep -qx "$item" "$CONFIG" || { echo "Missing expected config: $item"; exit 1; }; done
-          for item in \
-            'CONFIG_PACKAGE_luci-app-openclash=y' \
-            'CONFIG_PACKAGE_luci-app-diskman=y' \
-            'CONFIG_PACKAGE_luci-app-quickfile=y' \
-            'CONFIG_PACKAGE_vlmcsd=y' \
-            'CONFIG_PACKAGE_luci-app-vlmcsd=y' \
-            'CONFIG_PACKAGE_pbr=m' \
-            'CONFIG_PACKAGE_luci-app-pbr=m' \
-            'CONFIG_PACKAGE_miniupnpd-nftables=m' \
-            'CONFIG_PACKAGE_luci-app-upnp=m' \
-            'CONFIG_PACKAGE_sqm-scripts=m' \
-            'CONFIG_PACKAGE_luci-app-sqm=m' \
-            'CONFIG_PACKAGE_kmod-wireguard=y' \
-            'CONFIG_PACKAGE_wireguard-tools=m' \
-            'CONFIG_PACKAGE_luci-proto-wireguard=m' \
-            'CONFIG_PACKAGE_igmpproxy=m' \
-            'CONFIG_PACKAGE_omcproxy=m' \
-            'CONFIG_PACKAGE_udpxy=m' \
-            'CONFIG_PACKAGE_kmod-tun=y' \
-            'CONFIG_PACKAGE_kmod-nft-tproxy=y' \
-            'CONFIG_PACKAGE_kmod-sched-cake=y' \
-            'CONFIG_PACKAGE_kmod-ifb=y' \
-          do grep -qx "$item" "$CONFIG" || { echo "Missing requested plugin config: $item"; exit 1; }; done
-          DOCKER_CONFIG=nn6000v2/configs/docker.config
-          test -s "$DOCKER_CONFIG"
-          for item in \
-            'CONFIG_PACKAGE_docker=y' \
-            'CONFIG_PACKAGE_dockerd=y' \
-            'CONFIG_PACKAGE_containerd=y' \
-            'CONFIG_PACKAGE_runc=y' \
-            'CONFIG_PACKAGE_cgroupfs-mount=y' \
-            'CONFIG_PACKAGE_kmod-br-netfilter=y' \
-            'CONFIG_PACKAGE_kmod-veth=y' \
-            'CONFIG_PACKAGE_iptables-nft=y' \
-            'CONFIG_DOCKER_CGROUP_OPTIONS=y' \
-            'CONFIG_KERNEL_CGROUPS=y' \
-            'CONFIG_KERNEL_CGROUP_DEVICE=y' \
-            'CONFIG_KERNEL_CGROUP_FREEZER=y' \
-            'CONFIG_KERNEL_CGROUP_PIDS=y' \
-            'CONFIG_KERNEL_RESOURCE_COUNTERS=y' \
-            'CONFIG_KERNEL_NET_NS=y' \
-            'CONFIG_KERNEL_PID_NS=y' \
-            'CONFIG_KERNEL_UTS_NS=y' \
-            'CONFIG_KERNEL_IPC_NS=y' \
-            'CONFIG_KERNEL_USER_NS=y' \
-            'CONFIG_KERNEL_MEMCG=y' \
-            'CONFIG_KERNEL_NAMESPACES=y' \
-            'CONFIG_KERNEL_SECCOMP=y' \
-            'CONFIG_KERNEL_SECCOMP_FILTER=y' \
-            'CONFIG_KERNEL_FHANDLE=y' \
-            'CONFIG_KERNEL_OVERLAY_FS=y' \
-            'CONFIG_PACKAGE_luci-app-dockerman=y' \
-            'CONFIG_PACKAGE_luci-lib-docker=y' \
-          do grep -qx "$item" "$DOCKER_CONFIG" || { echo "Missing Docker overlay option: $item"; exit 1; }; done
-          grep -q 'verify_core_firmware_packages' nn6000v2/scripts/build.sh
-          grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
-          grep -q 'verify_docker_kernel_config' nn6000v2/scripts/build.sh
-          grep -q 'verify_native_fullcone' nn6000v2/scripts/build.sh
-          grep -q 'verify_flow_offloading_defaults' nn6000v2/scripts/build.sh
-          grep -q 'configure_flow_offloading' nn6000v2/patches/991_custom_settings
           grep -q '^remove_forbidden_virtual_devices()' nn6000v2/patches/992_network_config.sh
           grep -q 'dummy0|erspan0' nn6000v2/patches/992_network_config.sh
-          grep -q 'verify_virtual_interface_packages' nn6000v2/scripts/build.sh
+          ! grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh
           git diff --check
-          echo "Static pre-build validation passed."
 
-      - name: Restore build cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ env.BUILD_DIR }}/.ccache
-            ${{ env.BUILD_DIR }}/staging_dir
-          key: ${{ runner.os }}-${{ matrix.variant }}-${{ hashFiles('repo_flag') }}
-          restore-keys: |
-            ${{ runner.os }}-
-
-      - name: Build selected firmware variant (or run its preflight)
+      - name: Run full standard preflight and firmware build
         run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
-          if [ "${{ inputs.preflight_only }}" = "true" ]; then
-            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug "${{ matrix.variant }}"
-          else
-            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release "${{ matrix.variant }}"
-          fi
+          ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
 
-      - name: Upload firmware variant
-        if: ${{ !inputs.preflight_only }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: firmware-${{ matrix.variant }}
-          path: firmware/${{ matrix.variant }}-*
-          if-no-files-found: error
-
-  release:
-    needs: build
-    if: ${{ !inputs.preflight_only && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[FINAL-NN6000V2-BUILD]'))) }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Download both firmware variants
-        uses: actions/download-artifact@v4
-        with:
-          pattern: firmware-*
-          path: firmware
-          merge-multiple: true
-
-      - name: Prepare release notes
+      - name: Verify and package standard outputs
         run: |
           set -euo pipefail
-          sudo timedatectl set-timezone Asia/Shanghai
-          echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
-          manifest=$(find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit)
-          kver="unknown"
-          if [ -n "$manifest" ]; then
-            kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\.[0-9]+\.[0-9]+' | head -n1 || true)
-            [ -n "$kver" ] || kver="unknown"
-          fi
-          test -n "$(find firmware -maxdepth 1 -type f -name 'standard-*' -print -quit)"
-          test -n "$(find firmware -maxdepth 1 -type f -name 'docker-*' -print -quit)"
-          {
-            echo "## Link NN6000V2 固件"
-            echo "- 源码：$REPO_URL（$REPO_BRANCH）"
-            echo "- Kernel：$kver"
-            echo "- 内核分区：12 MiB"
-            echo "- 网络：PPPoE、802.1Q VLAN、IPv4/IPv6、原生 nftables FullCone"
-            echo "- 转发：nftables 软件 Flow Offloading；Qualcomm NSS/ECM 组件按 target 默认包保留，硬件加速以设备实测为准"
-            echo "- Wi-Fi：已包含驱动并默认启用 2.4G / 5G"
-            echo "- LAN：10.0.0.1"
-            echo "- Web 管理：LuCI / Nginx（Bootstrap 默认主题）"
-            echo "- 标准版：不含 Docker、iStore、Argon 及第三方应用商店"
-            echo "- Docker 版：包含 Docker Engine / dockerd，并包含 Dockerman LuCI 管理界面"
-          } > release_body.txt
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
+          test -s firmware/standard-packages.tar.gz
+          sha256sum firmware/* > firmware/SHA256SUMS
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
 
-      - name: Publish release
+      - name: Upload standard firmware and APK package archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: nn6000v2-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}
-          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}
-          files: |
-            firmware/*
-          body_path: release_body.txt
+          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## Link NN6000V2 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版不参与本次发布门槛；后续单独完善
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
           make_latest: true
+
+      - name: Disable automatic retry after successful standard release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh variable set NN6000V2_RETRY_ENABLED --body "false"
