@@ -181,6 +181,35 @@ EOF
 }
 
 #-------------------------------------------------------------------------------
+# Configure nftables software flow offloading
+# Hardware offloading remains disabled: the current build does not enable the NSS
+# packages/ECM datapath, and must not claim hardware acceleration.
+# Preserve explicit user choices; only fill unset firewall defaults.
+#-------------------------------------------------------------------------------
+configure_flow_offloading() {
+    local section
+
+    section=$(uci -q show firewall | sed -n 's/^firewall\.\([^.=]*\)=defaults$/\1/p' | head -n 1)
+    if [ -z "$section" ]; then
+        log_error "未找到 firewall defaults 配置，跳过流量卸载设置"
+        return 1
+    fi
+
+    if [ -z "$(uci -q get "firewall.$section.flow_offloading" 2>/dev/null)" ]; then
+        uci set "firewall.$section.flow_offloading=1" || return 1
+        log_info "启用 nftables 软件流量卸载"
+    fi
+
+    if [ -z "$(uci -q get "firewall.$section.flow_offloading_hw" 2>/dev/null)" ]; then
+        uci set "firewall.$section.flow_offloading_hw=0" || return 1
+        log_info "保持硬件流量卸载关闭（当前未构建 NSS/ECM 硬件数据通路）"
+    fi
+
+    uci commit firewall || return 1
+    return 0
+}
+
+#-------------------------------------------------------------------------------
 # 配置 IPv6 DHCPv6 有状态分配
 #-------------------------------------------------------------------------------
 configure_ipv6_dhcpv6() {
@@ -218,6 +247,9 @@ main() {
 
     # IPv6 有状态 DHCPv6
     configure_ipv6_dhcpv6
+
+    # nftables software flow offloading; hardware NSS path stays disabled
+    configure_flow_offloading
 
     # 网络优化
     configure_network_optimization
