@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/standard-release.yml"
       - ".github/workflows/release.yml"
       - "nn6000v2/**"
   schedule:
@@ -13,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: nn6000v2-standard-release
@@ -26,7 +24,6 @@ env:
 
 jobs:
   standard:
-    if: ${{ github.event_name != 'schedule' || vars.NN6000V2_RETRY_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -34,14 +31,39 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
-      - name: Enable retry state for this standard build
-        if: ${{ github.event_name != 'schedule' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh variable set NN6000V2_RETRY_ENABLED --body "true"
+      - name: Check scheduled retry state
+        id: retry_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            state="$(tr -d '\r\n' < .github/NN6000V2_RETRY_ENABLED)"
+            if [[ "$state" == "true" ]]; then
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "Standard firmware already succeeded; scheduled retry is disabled."
+            fi
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Enable retry state before a new manual or push build
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' && github.event_name != 'schedule' }}
+        run: |
+          set -euo pipefail
+          printf 'true\n' > .github/NN6000V2_RETRY_ENABLED
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/NN6000V2_RETRY_ENABLED
+          git diff --cached --quiet || git commit -m "Enable standard firmware retry state"
+          git push
 
       - name: Prepare build environment
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euxo pipefail
           df -h
@@ -51,7 +73,8 @@ jobs:
           sudo timedatectl set-timezone Asia/Shanghai
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
 
-      - name: Clone pinned upstream branch
+      - name: Clone upstream source
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
@@ -61,6 +84,7 @@ jobs:
           fi
 
       - name: Static validation
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do
@@ -92,24 +116,27 @@ jobs:
           ! grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh
           git diff --check
 
-      - name: Run full standard preflight and firmware build
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
           ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
 
       - name: Verify and package standard outputs
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           test -d firmware
           find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
           find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
           test -s firmware/standard-packages.tar.gz
-          sha256sum firmware/* > firmware/SHA256SUMS
           cp upstream_commit.txt firmware/
           printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
 
-      - name: Upload standard firmware and APK package archive
+      - name: Upload standard firmware and APK packages
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: nn6000v2-standard-${{ github.run_number }}
@@ -118,6 +145,7 @@ jobs:
           retention-days: 30
 
       - name: Publish standard release
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
@@ -128,11 +156,17 @@ jobs:
             - 本次正式交付基准：标准版
             - 不包含 Docker / Dockerman
             - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
-            - Docker 版不参与本次发布门槛；后续单独完善
+            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
             - Qualcomm NSS/ECM 硬件加速以设备实测为准
           make_latest: true
 
       - name: Disable automatic retry after successful standard release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh variable set NN6000V2_RETRY_ENABLED --body "false"
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
+        run: |
+          set -euo pipefail
+          printf 'false\n' > .github/NN6000V2_RETRY_ENABLED
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/NN6000V2_RETRY_ENABLED
+          git commit -m "Disable standard firmware retry after successful release"
+          git push
