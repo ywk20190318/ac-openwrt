@@ -136,13 +136,15 @@ remove_forbidden_virtual_devices || {
 }
 
 # LAN/WAN DNS、IPv6 EUI-64 与 DHCP 默认值（uci-defaults 首次启动执行）
+# Remove optional list values separately: UCI batch may abort on deleting a
+# value that does not exist in a fresh default configuration.
+uci -q delete network.wan.dns >/dev/null 2>&1 || true
+uci -q delete dhcp.lan.dhcp_option >/dev/null 2>&1 || true
 uci -q batch <<'EOF'
 set network.wan.peerdns='0'
-delete network.wan.dns
 add_list network.wan.dns='223.5.5.5'
 add_list network.wan.dns='8.8.8.8'
 add_list network.wan.dns='119.29.29.29'
-delete dhcp.lan.dhcp_option
 add_list dhcp.lan.dhcp_option='6,223.5.5.5,8.8.8.8,119.29.29.29'
 set dhcp.lan.leasetime='1d'
 set network.lan.ip6ifaceid='eui64'
