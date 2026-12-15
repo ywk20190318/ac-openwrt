@@ -35,7 +35,7 @@ env:
   DEVICE_MODEL: link_nn6000v2_immwrt
   REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
   REPO_BRANCH: main
-  BUILD_DIR: action_build
+  BUILD_DIR: action_build-standard
 
 # One-time final firmware build: run only after the main-branch preflight succeeds.
 jobs:
@@ -91,7 +91,7 @@ jobs:
             echo "Build scripts still reference docker_deps.config."
             exit 1
           fi
-          if grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|ghboost|openappfilter|istoreos' nn6000v2/scripts/{packages,update,feeds,system}.sh; then
+          if grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|ghboost|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh; then
             echo "Removed plugin integration remains in build scripts."
             exit 1
           fi
@@ -149,7 +149,30 @@ jobs:
             'CONFIG_PACKAGE_docker=n' \
             'CONFIG_PACKAGE_dockerd=n' \
             'CONFIG_PACKAGE_luci-app-dockerman=n' \
+            'CONFIG_PACKAGE_luci-app-store=n' \
+            'CONFIG_PACKAGE_luci-app-istorex=n' \
+            'CONFIG_PACKAGE_taskd=n' \
+            'CONFIG_PACKAGE_luci-lib-taskd=n' \
+            'CONFIG_PACKAGE_luci-lib-xterm=n' \
+            'CONFIG_PACKAGE_luci-lib-ipkg=n' \
+            'CONFIG_PACKAGE_luci-theme-argon=n' \
+            'CONFIG_PACKAGE_luci-app-argon-config=n' \
           do grep -qx "$item" "$CONFIG" || { echo "Missing expected config: $item"; exit 1; }; done
+          DOCKER_CONFIG=nn6000v2/configs/docker.config
+          test -s "$DOCKER_CONFIG"
+          for item in \
+            'CONFIG_PACKAGE_docker=y' \
+            'CONFIG_PACKAGE_dockerd=y' \
+            'CONFIG_PACKAGE_containerd=y' \
+            'CONFIG_PACKAGE_runc=y' \
+            'CONFIG_PACKAGE_cgroupfs-mount=y' \
+            'CONFIG_PACKAGE_kmod-br-netfilter=y' \
+            'CONFIG_PACKAGE_kmod-veth=y' \
+            'CONFIG_PACKAGE_kmod-nf-ipvs=y' \
+            'CONFIG_PACKAGE_iptables-nft=y' \
+            'CONFIG_PACKAGE_luci-app-dockerman=n' \
+            'CONFIG_PACKAGE_luci-lib-docker=n' \
+          do grep -qx "$item" "$DOCKER_CONFIG" || { echo "Missing Docker overlay option: $item"; exit 1; }; done
           grep -q 'verify_core_firmware_packages' nn6000v2/scripts/build.sh
           grep -q 'verify_no_docker_and_modular_packages' nn6000v2/scripts/build.sh
           grep -q 'preflight_sonic_fullcone' nn6000v2/scripts/build.sh
@@ -160,8 +183,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.BUILD_DIR }}/.ccache
-            ${{ env.BUILD_DIR }}/staging_dir
+            action_build-standard/.ccache
+            action_build-standard/staging_dir
+            action_build-docker/.ccache
+            action_build-docker/staging_dir
           key: ${{ runner.os }}-${{ hashFiles('repo_flag') }}
           restore-keys: |
             ${{ runner.os }}-
@@ -192,21 +217,25 @@ jobs:
           path.write_text(data)
           PY
 
-      - name: Build Wi-Fi-enabled firmware or run preflight only
+      - name: Build standard and Docker firmware variants (or run both preflights)
         run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
+          rm -rf firmware
+          mkdir -p firmware
           if [ "${{ inputs.preflight_only }}" = "true" ]; then
-            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug
+            BUILD_DIR=action_build-standard ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug standard
+            BUILD_DIR=action_build-docker ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug docker
           else
-            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL"
+            BUILD_DIR=action_build-standard ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
+            BUILD_DIR=action_build-docker ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release docker
           fi
 
       - name: Prepare release notes
         if: ${{ !inputs.preflight_only }}
         run: |
           set -euo pipefail
-          manifest=$(find firmware -maxdepth 1 -type f -name '*.manifest' -print -quit)
+          manifest=$(find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit)
           kver="unknown"
           if [ -n "$manifest" ]; then
             kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\.[0-9]+\.[0-9]+' | head -n1 || true)
@@ -219,7 +248,9 @@ jobs:
             echo "- 内核分区：12 MiB"
             echo "- Wi-Fi：已包含驱动并默认启用 2.4G / 5G"
             echo "- LAN：10.0.0.1"
-            echo "- Web 管理：LuCI / Nginx"
+            echo "- Web 管理：LuCI / Nginx（Bootstrap 默认主题）"
+            echo "- 标准版：不含 Docker、iStore、Argon 及第三方应用商店"
+            echo "- Docker 版：包含 Docker Engine / dockerd，未预装 Dockerman LuCI 插件"
           } > release_body.txt
 
       - name: Publish release
@@ -229,12 +260,7 @@ jobs:
           tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}
           name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}
           files: |
-            firmware/*.bin
-            firmware/*.manifest
-            firmware/*.img.gz
-            firmware/*.itb
-            firmware/*.fip
-            firmware/*.ubi
+            firmware/*
           body_path: release_body.txt
           make_latest: true
  "$CONFIG"; then
