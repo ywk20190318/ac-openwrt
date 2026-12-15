@@ -202,6 +202,8 @@ verify_core_firmware_packages() {
     for package in \
         kmod-ath kmod-ath11k kmod-ath11k-ahb \
         ath11k-firmware-ipq6018-ddwrt ath11k-firmware-qcn9074-ddwrt \
+        kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
+        kmod-qca-nss-crypto kmod-qca-nss-drv-pppoe \
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
         dnsmasq-full ppp ppp-mod-pppoe luci-proto-ppp luci-proto-ipv6 \
         kmod-ppp kmod-pppox kmod-pppoe \
@@ -524,11 +526,13 @@ while IFS= read -r manifest; do
     fi
 done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
-# PPPoE must be present in the final image, not merely selectable in the seed config.
+# NSS and PPPoE datapath components must be present in the final image.
 while IFS= read -r manifest; do
-    for pkg in ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe; do
+    for pkg in kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
+        kmod-qca-nss-crypto kmod-qca-nss-drv-pppoe \
+        ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe; do
         grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
-            echo "PPPoE support package is missing from image manifest: $pkg ($manifest)" >&2
+            echo "Required NSS/PPPoE package is missing from image manifest: $pkg ($manifest)" >&2
             exit 1
         }
     done
