@@ -7,10 +7,8 @@ update_feeds() {
     fi
 
     sed -i '/^src-link/d' "$FEEDS_PATH"
-    # Keep third-party application feeds out until an individual plugin is approved.
-    sed -i -E '/^[[:space:]]*src-git[[:space:]]+openwrt_packages([[:space:]]|$)/d' "$FEEDS_PATH"
-    rm -rf "$BUILD_DIR/feeds/openwrt_packages"
-
+    # Enable openwrt_packages so approved LuCI applications and their dependencies
+    # are available as buildable APKs. Package selection remains controlled by .config.
     # The video feed is desktop/graphics software and is not part of this router firmware.
     # Excluding it prevents Qt/Wayland Kconfig recursion and irrelevant host dependencies.
     sed -i -E '/^[[:space:]]*src-git[[:space:]]+video([[:space:]]|$)/d' "$FEEDS_PATH"
@@ -42,7 +40,7 @@ install_feeds() {
     for dir in "$BUILD_DIR"/feeds/*; do
         if [ -d "$dir" ] && [[ ! "$dir" == *.tmp ]] && [[ ! "$dir" == *.index ]] && [[ ! "$dir" == *.targetindex ]]; then
             local feed_name=$(basename "$dir")
-            if [[ "$feed_name" != "openwrt_packages" && "$feed_name" != "video" ]]; then
+            if [[ "$feed_name" != "video" ]]; then
                 ./scripts/feeds install -f -ap "$feed_name"
             fi
         fi
