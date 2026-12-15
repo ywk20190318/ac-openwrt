@@ -119,6 +119,7 @@ jobs:
             'CONFIG_PACKAGE_kmod-ppp=y' \
             'CONFIG_PACKAGE_kmod-pppox=y' \
             'CONFIG_PACKAGE_kmod-pppoe=y' \
+            'CONFIG_PACKAGE_kmod-8021q=y' \
             'CONFIG_PACKAGE_kmod-fs-f2fs=y' \
             'CONFIG_PACKAGE_kmod-fs-squashfs=y' \
             'CONFIG_PACKAGE_kmod-tcp-bbr=y' \
