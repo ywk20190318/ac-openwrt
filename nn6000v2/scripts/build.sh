@@ -502,6 +502,30 @@ make package/libs/libnftnl/prepare
 make package/network/utils/nftables/prepare
 make package/network/config/firewall4/prepare
 
+# Prepare every user-requested built-in app and optional APK package before
+# allowing the full image build to start. These are the actual selected feed
+# paths for the pinned ImmortalWrt feed layout.
+for package_target in \
+    package/luci-app-openclash \
+    package/luci-app-diskman \
+    package/feeds/openwrt_packages/luci-app-quickfile \
+    package/feeds/openwrt_packages/quickfile \
+    package/feeds/luci/luci-app-vlmcsd \
+    package/feeds/packages/vlmcsd \
+    package/feeds/luci/luci-app-pbr \
+    package/feeds/packages/pbr \
+    package/feeds/luci/luci-app-upnp \
+    package/feeds/packages/miniupnpd \
+    package/feeds/luci/luci-app-sqm \
+    package/feeds/packages/sqm-scripts \
+    package/network/utils/wireguard-tools; do
+    if [[ ! -s "$package_target/Makefile" ]]; then
+        echo "Required package Makefile missing before prepare: $package_target" >&2
+        exit 1
+    fi
+    make "$package_target/prepare"
+done
+
 if [[ $Build_Mod == "debug" ]]; then
     exit 0
 fi
