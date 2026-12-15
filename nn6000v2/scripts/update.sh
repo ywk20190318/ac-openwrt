@@ -22,7 +22,7 @@ fi
 FEEDS_CONF="feeds.conf.default"
 GOLANG_REPO="https://github.com/sbwml/packages_lang_golang"
 GOLANG_BRANCH="27.x"
-THEME_SET="argon"
+THEME_SET="bootstrap"
 LAN_ADDR="10.0.0.1"
 
 SCRIPT_DIR=$(cd $(dirname $0) && pwd)
@@ -40,8 +40,6 @@ main() {
     update_feeds
     fix_miniupnpd_patches
     update_golang
-    clone_quickfile
-    clone_mini_diskmanager
     install_feeds
     install_sonic_fullcone
     restore_libffi
