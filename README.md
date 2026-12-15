@@ -52,7 +52,7 @@
 
 - FullCone 后端采用 Meve 配置中的上游 `kmod-nft-fullcone`，不再包含旧版定制后端、专属 LuCI 页面或定制补丁。
 - `kmod-nft-fullcone`、`kmod-nft-nat`、`kmod-nft-nat6` 及 nftables offload、bridge、queue、netdev 模块按 Meve 核心配置设为内置。
-- 构建前检查上述原生内核模块均已进入最终 `.config`，并确保 旧版定制后端 包未被选中。
+- 构建前检查上述原生内核模块均已进入最终 `.config`，并确保旧版定制后端相关软件包未被选中。
 - 原生模块是否能按预期被当前 ImmortalWrt 的 nftables/firewall4 版本加载，以及防火墙规则的实际行为，仍须通过完整编译、启动日志和设备实测确认。
 
 ### 2.4 APK 软件源与内核 ABI
