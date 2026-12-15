@@ -43,11 +43,17 @@ install_feeds() {
     ./scripts/feeds update -i
     
     
-    # 安装其他 feeds 的包
+    # Install only the explicitly approved QuickFile packages from the
+    # third-party feed. Keep the feed enabled, but do not link every unrelated
+    # plugin into the build tree or expose unused Kconfig entries.
+    ./scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile
+
+    # Install the official upstream feeds; the third-party feed is deliberately
+    # limited to QuickFile so unrelated plugins are not pulled into this build.
     for dir in "$BUILD_DIR"/feeds/*; do
         if [ -d "$dir" ] && [[ ! "$dir" == *.tmp ]] && [[ ! "$dir" == *.index ]] && [[ ! "$dir" == *.targetindex ]]; then
             local feed_name=$(basename "$dir")
-            if [[ "$feed_name" != "video" ]]; then
+            if [[ "$feed_name" != "video" && "$feed_name" != "openwrt_packages" ]]; then
                 ./scripts/feeds install -f -ap "$feed_name"
             fi
         fi
