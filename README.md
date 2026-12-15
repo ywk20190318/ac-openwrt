@@ -4,7 +4,7 @@
 
 - **源码来源**：[VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt.git)
 - **设备支持**：Link\_NN6000V2，内核分区 12 MiB（仅构建带 WiFi 驱动的固件版本）
-- **固件发布**：[点击下载](https://github.com/wzdddyy/Link_NN6000V2/releases/latest)
+- **固件发布**：[点击下载](https://github.com/ywk20190318/ac-openwrt/releases/latest)
 
 ***
 
@@ -38,7 +38,7 @@
 
 **基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
 
-Docker 分为标准版和 Docker 版独立编译。两个版本共享基础设备配置和内核构建基线，Docker Engine 仅进入 Docker 版。
+**当前交付只以标准版为准。** 标准版通过全部兼容性检查并完整编译成功后，立即发布固件和独立 APK 软件包。Docker 版本轮暂停，不参与标准版发布门槛，也不自动重试；后续单独完善。
 
 Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统库和内核 ABI；当前尚未完成兼容性验证。
 
@@ -71,8 +71,9 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ## 3. 构建方式
 
-- GitHub Actions 仅支持手动触发（`workflow_dispatch`），不会因向 `main` 推送代码自动编译。
-- 手动触发时可选择 `preflight_only`，先运行脚本语法、配置、内核补丁及 原生 FullCone 配置检查，不执行完整编译。
+- GitHub Actions 由 `main` 分支相关变更或手动触发，先执行标准版静态检查、`make defconfig`、内核 prepare、指定包 prepare，再进入完整标准版编译。
+- 标准版失败时保持自动重试状态，每 8 小时重试；标准版固件和软件包成功发布后自动关闭重试。
+- 本轮只构建和发布标准版，不启动 Docker 版编译；Docker 后续单独修复和验证。
 - 每次只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
 
 ### 视频桌面软件源排除
@@ -104,7 +105,7 @@ OpenClash、磁盘管理、QuickFile、KMS 按要求默认安装；SQM、UPnP、
 
 ## 5. 软件包来源
 
-本项目保留上游 feeds 作为可选 APK 的构建来源，但不会因此将所有 feed 包装入固件。
+本项目保留 ImmortalWrt 官方 feeds，并启用 `kenzok8/openwrt-packages` 第三方 feed；第三方 feed 仅链接 QuickFile 所需的 `luci-app-quickfile` 与 `quickfile`，不安装其中其他无关插件。PBR、UPnP、SQM、WireGuard 等按需包来自对应官方 feeds，构建成独立 APK。
 
 ***
 
