@@ -38,6 +38,8 @@ main() {
     clean_up
     reset_feeds_conf
     update_feeds
+    clone_openclash
+    clone_diskman
     fix_miniupnpd_patches
     update_golang
     install_feeds
