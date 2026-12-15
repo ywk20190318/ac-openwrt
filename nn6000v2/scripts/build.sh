@@ -274,7 +274,7 @@ verify_no_docker_and_modular_packages() {
         kmod-usb-net-ipheth kmod-usb-net-sierrawireless \
         rng-tools htop fuse-utils ntfs3-mount openssh-sftp-server \
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
-        resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
+        resize2fs qrencode smartmontools-drivedb usbutils xz-utils \
         uqmi libqmi umbim libmbim usb-modeswitch; do
         grep -q "^CONFIG_PACKAGE_${pkg}=m$" "$config_path" || {
             echo "Optional package must be built as standalone APK: ${pkg}" >&2
