@@ -35,14 +35,19 @@ env:
   DEVICE_MODEL: link_nn6000v2_immwrt
   REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
   REPO_BRANCH: main
-  BUILD_DIR: action_build-standard
 
 # One-time final firmware build: run only after the main-branch preflight succeeds.
 jobs:
   build:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[FINAL-NN6000V2-BUILD]')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    env:
+      BUILD_DIR: action_build-${{ matrix.variant }}
     steps:
       - name: Checkout build scripts
         uses: actions/checkout@v4
@@ -183,11 +188,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            action_build-standard/.ccache
-            action_build-standard/staging_dir
-            action_build-docker/.ccache
-            action_build-docker/staging_dir
-          key: ${{ runner.os }}-${{ hashFiles('repo_flag') }}
+            ${{ env.BUILD_DIR }}/.ccache
+            ${{ env.BUILD_DIR }}/staging_dir
+          key: ${{ runner.os }}-${{ matrix.variant }}-${{ hashFiles('repo_flag') }}
           restore-keys: |
             ${{ runner.os }}-
 
@@ -217,30 +220,49 @@ jobs:
           path.write_text(data)
           PY
 
-      - name: Build standard and Docker firmware variants (or run both preflights)
+      - name: Build selected firmware variant (or run its preflight)
         run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
-          rm -rf firmware
-          mkdir -p firmware
           if [ "${{ inputs.preflight_only }}" = "true" ]; then
-            BUILD_DIR=action_build-standard ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug standard
-            BUILD_DIR=action_build-docker ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug docker
+            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" debug "${{ matrix.variant }}"
           else
-            BUILD_DIR=action_build-standard ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
-            BUILD_DIR=action_build-docker ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release docker
+            ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release "${{ matrix.variant }}"
           fi
 
-      - name: Prepare release notes
+      - name: Upload firmware variant
         if: ${{ !inputs.preflight_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.variant }}
+          path: firmware/${{ matrix.variant }}-*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: ${{ !inputs.preflight_only && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[FINAL-NN6000V2-BUILD]'))) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download both firmware variants
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: firmware
+          merge-multiple: true
+
+      - name: Prepare release notes
         run: |
           set -euo pipefail
+          sudo timedatectl set-timezone Asia/Shanghai
+          echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
           manifest=$(find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit)
           kver="unknown"
           if [ -n "$manifest" ]; then
-            kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\.[0-9]+\.[0-9]+' | head -n1 || true)
+            kver=$(grep '^kernel ' "$manifest" | grep -oE '[4-6]\\.[0-9]+\\.[0-9]+' | head -n1 || true)
             [ -n "$kver" ] || kver="unknown"
           fi
+          test -n "$(find firmware -maxdepth 1 -type f -name 'standard-*' -print -quit)"
+          test -n "$(find firmware -maxdepth 1 -type f -name 'docker-*' -print -quit)"
           {
             echo "## Link NN6000V2 固件"
             echo "- 源码：$REPO_URL（$REPO_BRANCH）"
@@ -254,7 +276,6 @@ jobs:
           } > release_body.txt
 
       - name: Publish release
-        if: ${{ !inputs.preflight_only }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}
