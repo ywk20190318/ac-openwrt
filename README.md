@@ -21,8 +21,10 @@
 | **Web 管理服务** | `nginx` | LuCI 由 Nginx 提供服务，移除 uhttpd |
 | **2.4G 信道** | `auto` | 自动选择信道 |
 | **5G 信道** | `157` | 固定信道 157 |
-| **PPPoE 账号** | **未配置**     | (nn6000v2/patches/992\_network\_config.sh)    |
-| **PPPoE 状态** | **自动拨号**    | 配置账号密码后自动拨号，无需手动开启                                 |
+| **PPPoE 支持** | **内置** | ppp、ppp-mod-pppoe、kmod-pppoe 及 LuCI PPP 协议页面均进入基础固件 |
+| **PPPoE 账号** | **由用户配置** | 不写入、不重置 WAN/PPPoE 账号密码；已有配置由 sysupgrade 配置保留 |
+| **PPPoE 状态** | **自动拨号** | 配置账号密码后由 netifd 自动拨号，无需额外开启 |
+| **802.1Q VLAN** | **内置** | 支持运营商 VLAN / LAN Trunk 基础模块 |                                 |
 
 ***
 
@@ -31,8 +33,9 @@
 固件只内置设备启动、无线联网、基础路由、防火墙、DNS、Web 管理和 原生 nftables FullCone 所必需的组件。可选驱动、文件系统、诊断工具及 LuCI 应用以独立 APK 形式构建，不预装到 rootfs。
 
 **固件内置：**
-- NN6000V2 必需的 Qualcomm/NSS、以太网及 Wi-Fi 驱动和对应固件。
-- fw4/nftables、基础 NAT/连接跟踪、IPv6 基础协议栈。
+- NN6000V2 所需的 Qualcomm 以太网、ATH11K Wi-Fi 驱动及对应固件；NSS 固件版本选择为 12.5，但 `nss_packages` feed 当前关闭，不宣称已启用 NSS/ECM 硬件转发。
+- PPPoE 守护进程、PPPoE 内核组件及 LuCI PPP 协议页面；802.1Q VLAN 支持。
+- fw4/nftables、基础 NAT/连接跟踪、IPv6 基础协议栈及 nftables 软件流量卸载。
 - 原生 nftables FullCone 内核模块。
 - dnsmasq-full、LuCI、Nginx、uWSGI、SSH 和基础系统组件。
 - 设备监控所需的 autocore。
@@ -52,6 +55,7 @@
 
 - FullCone 后端采用 Meve 配置中的上游 `kmod-nft-fullcone`，不再包含旧版定制后端、专属 LuCI 页面或定制补丁。
 - `kmod-nft-fullcone`、`kmod-nft-nat`、`kmod-nft-nat6` 及 nftables offload、bridge、queue、netdev 模块按 Meve 核心配置设为内置。
+- 首次启动默认启用 nftables 软件 Flow Offloading；硬件 Flow Offloading 明确保持关闭，因为当前配置未启用 NSS/ECM 硬件数据通路。若后续启用 NSS/ECM，需另行验证驱动、固件和转发路径后再评估硬件卸载。
 - 构建前检查上述原生内核模块均已进入最终 `.config`，并确保旧版定制后端相关软件包未被选中。
 - 原生模块是否能按预期被当前 ImmortalWrt 的 nftables/firewall4 版本加载，以及防火墙规则的实际行为，仍须通过完整编译、启动日志和设备实测确认。
 
