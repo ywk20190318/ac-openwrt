@@ -43,7 +43,7 @@ jobs:
         run: gh variable set NN6000V2_RETRY_ENABLED --body "true"
 
       - name: Prepare build environment
-                run: |
+        run: |
           set -euxo pipefail
           df -h
           sudo apt-get update
@@ -53,7 +53,7 @@ jobs:
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
 
       - name: Clone upstream source
-                run: |
+        run: |
           set -euo pipefail
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
           git -C "$BUILD_DIR" rev-parse HEAD | tee upstream_commit.txt
@@ -62,7 +62,7 @@ jobs:
           fi
 
       - name: Static validation
-                run: |
+        run: |
           set -euo pipefail
           for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do
             bash -n "$script"
@@ -140,13 +140,13 @@ jobs:
           git diff --check
 
       - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
-                run: |
+        run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
           ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
 
       - name: Verify and package standard outputs
-                run: |
+        run: |
           set -euo pipefail
           test -d firmware
           find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
@@ -157,7 +157,7 @@ jobs:
           (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
 
       - name: Upload standard firmware and APK packages
-                uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4
         with:
           name: nn6000v2-standard-${{ github.run_number }}
           path: firmware/*
@@ -165,7 +165,7 @@ jobs:
           retention-days: 30
 
       - name: Publish standard release
-                uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
           name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
