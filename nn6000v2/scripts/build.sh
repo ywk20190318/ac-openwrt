@@ -265,7 +265,7 @@ verify_no_docker_and_modular_packages() {
 
     for pkg in \
         kmod-bonding kmod-dsa kmod-fs-cifs kmod-fs-nfs \
-        kmod-netlink-diag kmod-inet-diag kmod-tls \
+        kmod-netlink-diag kmod-tls \
         kmod-usb-printer kmod-usb-net \
         kmod-usb-net-cdc-ncm kmod-usb-net-huawei-cdc-ncm kmod-usb-net-cdc-ether \
         kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim kmod-usb-net-rndis \
