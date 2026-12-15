@@ -546,11 +546,11 @@ done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 FIRMWARE_DIR="$BASE_PATH/../firmware"
 mkdir -p "$FIRMWARE_DIR"
 find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec sh -c '
-    variant="$1"; shift
+    variant="$1"; outdir="$2"; shift 2
     for file do
-        cp -f "$file" "$FIRMWARE_DIR/$variant-$(basename "$file")"
+        cp -f "$file" "$outdir/$variant-$(basename "$file")"
     done
-' sh "$Build_Variant" {} +
+' sh "$Build_Variant" "$FIRMWARE_DIR" {} +
 if find "$FIRMWARE_DIR" -maxdepth 1 -type f -iname '*nowifi*' | grep -q .; then
     echo "Error: NoWiFi artifact detected in firmware output." >&2
     exit 1
