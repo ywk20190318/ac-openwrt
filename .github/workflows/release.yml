@@ -114,6 +114,11 @@ jobs:
             'CONFIG_PACKAGE_luci-theme-bootstrap=y' \
             'CONFIG_PACKAGE_nginx-ssl=y' \
             'CONFIG_PACKAGE_dnsmasq-full=y' \
+            'CONFIG_PACKAGE_ppp=y' \
+            'CONFIG_PACKAGE_ppp-mod-pppoe=y' \
+            'CONFIG_PACKAGE_kmod-ppp=y' \
+            'CONFIG_PACKAGE_kmod-pppox=y' \
+            'CONFIG_PACKAGE_kmod-pppoe=y' \
             'CONFIG_PACKAGE_kmod-fs-f2fs=y' \
             'CONFIG_PACKAGE_kmod-fs-squashfs=y' \
             'CONFIG_PACKAGE_kmod-tcp-bbr=y' \
