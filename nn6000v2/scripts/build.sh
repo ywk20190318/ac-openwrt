@@ -219,7 +219,6 @@ verify_no_docker_and_modular_packages() {
         rng-tools blkid htop fuse-utils ntfs3-mount openssh-sftp-server \
         tcpdump curl wget mtr socat iperf3 ethtool sgdisk openssl-util \
         resize2fs qrencode smartmontools-drivedb usbutils xz-utils bash ipset \
-        kmod-wireguard wireguard-tools luci-proto-wireguard \
         uqmi libqmi umbim libmbim usb-modeswitch; do
         grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path" || {
             echo "Optional package must be built as standalone APK: ${package}" >&2
@@ -243,7 +242,8 @@ verify_no_optional_plugins() {
         luci-app-dockerman luci-lib-docker luci-app-quickfile \
         luci-app-mini-diskmanager luci-app-hd-idle luci-app-p910nd \
         luci-theme-argon luci-app-argon-config \
-        luci-proto-relay luci-proto-qmi luci-proto-mbim luci-proto-wireguard; do
+        luci-proto-relay luci-proto-qmi luci-proto-mbim luci-proto-wireguard \
+        kmod-wireguard wireguard-tools; do
         if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
             echo "Optional plugin must remain disabled: ${package}" >&2
             grep -E "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path" >&2
