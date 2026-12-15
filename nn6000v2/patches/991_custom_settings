@@ -232,7 +232,20 @@ EOF
 #-------------------------------------------------------------------------------
 configure_default_services() {
     local service
-    for service in openclash vlmcsd; do
+
+    # KMS is explicitly requested as an enabled service. The upstream UCI
+    # default is disabled, so enabling only the init symlink is insufficient.
+    if uci -q set vlmcsd.config.enabled='1' && uci -q commit vlmcsd; then
+        log_info "vlmcsd 已设置为启用"
+    else
+        log_error "vlmcsd UCI 默认启用失败"
+        return 1
+    fi
+
+    # QuickFile has no UCI enable switch; enable its init service directly.
+    # OpenClash itself is preinstalled, but its daemon stays off until the user
+    # installs a compatible core and configures a working proxy profile.
+    for service in quickfile vlmcsd; do
         if [ -x "/etc/init.d/$service" ]; then
             if /etc/init.d/"$service" enable; then
                 log_info "$service 已设置为默认开机启用"
@@ -241,7 +254,8 @@ configure_default_services() {
                 return 1
             fi
         else
-            log_info "$service init 脚本尚未安装，跳过服务启用"
+            log_error "$service init 脚本未安装"
+            return 1
         fi
     done
 }
