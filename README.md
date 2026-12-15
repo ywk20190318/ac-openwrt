@@ -28,28 +28,19 @@
 
 ***
 
-### 2.2 固件内置与后期安装
+### 2.2 固件内置、默认安装与后期安装
 
-固件只内置设备启动、无线联网、基础路由、防火墙、DNS、Web 管理和 原生 nftables FullCone 所必需的组件。可选驱动、文件系统、诊断工具及 LuCI 应用以独立 APK 形式构建，不预装到 rootfs。
+**默认安装：** OpenClash、磁盘管理、QuickFile、KMS（vlmcsd）。OpenClash 与 KMS 默认启用；磁盘管理和 QuickFile 是管理界面/工具，不额外启动后台守护进程。
 
-**固件内置：**
-- NN6000V2 所需的 Qualcomm 以太网、ATH11K Wi-Fi 驱动及对应固件；NSS 固件版本选择为 12.5，Qualcomm target 默认保留 NSS 驱动、NSS-ECM、NSS-DP 等数据通路组件（仅移除 GRE/EoGRE 管理模块）。`nss_packages` feed 关闭不等于 target 默认 NSS 组件被关闭。
-- PPPoE 守护进程、PPPoE 内核组件及 LuCI PPP 协议页面；802.1Q VLAN 支持。
-- fw4/nftables、基础 NAT/连接跟踪、IPv6 基础协议栈及 nftables 软件流量卸载。
-- 原生 nftables FullCone 内核模块。
-- dnsmasq-full、LuCI、Nginx、uWSGI、SSH 和基础系统组件。
-- 设备监控所需的 autocore。
+**按需安装的独立 APK：** PBR/策略路由、UPnP、SQM/QoS、WireGuard、IGMP Proxy、MLD/IPv6 组播代理及 IPTV 工具。
 
-**后期安装（独立 APK，不占用出厂固件空间）：**
-- USB 存储、打印机、串口、4G/5G 网卡及 USB 网卡驱动。
-- exFAT、VFAT、EXT4、NTFS3、CIFS、NFS 等可选文件系统。
-- 可选 IPv6 iptables 兼容层、隧道和路由模块。
-- WireGuard 内核模块、命令行工具及 LuCI 协议页面（按需安装）。
-- tcpdump、mtr、iperf3、htop、ethtool、curl、磁盘工具等诊断/维护工具。
-- QuickFile、磁盘管理、硬盘休眠、打印机管理、Argon 主题等可选 LuCI 应用。
+**Meve/Wzzy：** 其他插件本身不预装；后期安装依赖按插件 Makefile 和运行依赖审查后纳入固件或 APK 仓库。Wzzy LuCI 页面终端明确排除。
 
-上述后期安装包仍由当前固件对应的构建流程生成；内核模块 APK 必须与设备当前运行的内核 ABI 完全匹配。Docker、dockerd、Dockerman、iStoreOS 商店及不需要的插件不纳入本项目固件和构建配置。
-***
+**基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
+
+Docker 分为标准版和 Docker 版独立编译。两个版本共享基础设备配置和内核构建基线，Docker Engine 仅进入 Docker 版。
+
+Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统库和内核 ABI；当前尚未完成兼容性验证。
 
 ### 2.3 原生 nftables FullCone NAT
 
@@ -64,33 +55,19 @@
 普通 APK 软件包源与 kmods 源分开配置。系统从已安装的 kernel APK 元数据读取版本和 vermagic，并从设备读取实际 APK 架构；解析失败时停止生成仓库地址，不猜测 kmods 路径。普通软件包源可通过 APK_MIRROR 覆盖，内核模块源可通过 KMODS_MIRROR 单独覆盖。kmods 必须与当前固件内核 ABI 完全匹配，不能跨内核或跨固件混装。
 
 
-### 后期 APK 清单（按当前配置）
+### 插件安装策略
 
-当前配置共选择 **96 个**后期安装包（`=m`）。这些包不预装进固件；内核模块只能安装到 ABI 完全匹配的同一固件/内核上。清单由配置文件自动对应，后续调整配置时应同步更新本节。
+| 功能 | 默认策略 |
+|---|---|
+| OpenClash | 默认安装并启用 |
+| 磁盘管理、QuickFile | 默认安装 |
+| KMS / vlmcsd | 默认安装并启用服务 |
+| PBR、UPnP、SQM、WireGuard | 编译为独立 APK，按需安装 |
+| IGMP Proxy / MLD / IPTV | 编译为独立 APK，按需安装 |
+| Meve、Wzzy 其他插件 | 插件本身不安装；共享依赖经审查后纳入 |
+| Wzzy LuCI 页面终端 | 明确排除 |
 
-**nftables 与网络扩展（24）**
-
-`kmod-nft-offload`、`kmod-nft-bridge`、`kmod-nft-queue`、`kmod-nft-netdev`、`kmod-nf-ipt6`、`kmod-ip6tables`、`kmod-ip6tables-extra`、`kmod-ip6-tunnel`、`kmod-sit`、`kmod-fou`、`kmod-fou6`、`kmod-ipsec6`、`kmod-ip6-vti`、`kmod-xfrm-interface`、`kmod-tcp-bbr`、`kmod-veth`、`kmod-bonding`、`kmod-dsa`、`kmod-netlink-diag`、`kmod-inet-diag`、`kmod-tls`、`kmod-tun`
-
-**文件系统（6）**
-
-`kmod-fs-exfat`、`kmod-fs-vfat`、`kmod-fs-ext4`、`kmod-fs-ntfs3`、`kmod-fs-cifs`、`kmod-fs-nfs`
-
-**USB 驱动及蜂窝网络（36）**
-
-`kmod-usb-acm`、`kmod-usb-ehci`、`kmod-usb-ohci`、`kmod-usb-serial-qualcomm`、`kmod-usb-serial-option`、`kmod-usb-serial-wwan`、`kmod-usb-storage`、`kmod-usb-storage-extras`、`kmod-usb-storage-uas`、`kmod-usb2`、`kmod-usb3`、`kmod-usb-dwc3`、`kmod-usb-xhci-hcd`、`kmod-usb-printer`、`kmod-usb-net`、`kmod-usb-net-cdc-ncm`、`kmod-usb-net-huawei-cdc-ncm`、`kmod-usb-net-cdc-ether`、`kmod-usb-net-qmi-wwan`、`uqmi`、`libqmi`、`luci-proto-qmi`、`umbim`、`libmbim`、`luci-proto-mbim`、`kmod-usb-net-cdc-mbim`、`kmod-usb-net-rndis`、`kmod-usb-net-rtl8150`、`kmod-usb-net-rtl8152`、`kmod-usb-net-asix`、`kmod-usb-net-asix-ax88179`、`kmod-usb-net-cdc-eem`、`kmod-usb-net-cdc-subset`、`kmod-usb-net-ipheth`、`kmod-usb-net-sierrawireless`、`usb-modeswitch`
-
-**WireGuard 与 LuCI 协议（4）**
-
-`luci-proto-relay`、`kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`
-
-**命令行维护工具（22）**
-
-`rng-tools`、`blkid`、`htop`、`fuse-utils`、`ntfs3-mount`、`openssh-sftp-server`、`tcpdump`、`curl`、`wget`、`mtr`、`socat`、`iperf3`、`ethtool`、`sgdisk`、`openssl-util`、`resize2fs`、`qrencode`、`smartmontools-drivedb`、`usbutils`、`xz-utils`、`bash`、`ipset`
-
-**可选 LuCI 应用与主题（6）**
-
-`luci-app-quickfile`、`luci-app-mini-diskmanager`、`luci-app-hd-idle`、`luci-app-p910nd`、`luci-theme-argon`、`luci-app-argon-config`
+所有 kmod APK 必须与当前固件内核 ABI 完全匹配。第三方依赖清单将在兼容性检查阶段生成。
 
 ## 3. 构建方式
 
@@ -119,11 +96,11 @@
 | 代理/翻墙插件 | Passwall、Passwall2 |
 | DNS/过滤插件 | SmartDNS、AdGuardHome |
 | 组网/VPN 服务 | Tailscale、ZeroTier |
-| 其他网络/管理插件 | Lucky、OpenAppFilter（OAF）、SQM |
+| 其他网络/管理插件 | Lucky、OpenAppFilter（OAF） |
 | 第三方工具/商店 | GHBoost、QuickStart、iStoreOS 商店及相关 taskd 组件 |
 | 容器 | Docker、dockerd、Dockerman 及 Docker 依赖 |
 
-QuickFile、磁盘管理、硬盘休眠、打印机管理和 Argon 主题属于可选 LuCI 应用，不预装固件；若需要，可从匹配当前固件的软件源安装。它们不等同于上表排除的插件服务。
+OpenClash、磁盘管理、QuickFile、KMS 按要求默认安装；SQM、UPnP、PBR、WireGuard 等按需独立安装。
 
 ## 5. 软件包来源
 
