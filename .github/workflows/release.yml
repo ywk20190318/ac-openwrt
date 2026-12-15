@@ -3,16 +3,6 @@ name: NN6000V2 ImmortalWrt Release
 on:
   workflow_dispatch:
     inputs:
-      pppoe_username:
-        description: 'PPPoE 宽带账号（留空跳过）'
-        required: false
-        default: '-'
-        type: string
-      pppoe_password:
-        description: 'PPPoE 宽带密码（留空跳过）'
-        required: false
-        default: '-'
-        type: string
       preflight_only:
         description: '仅执行配置与补丁 prepare 检查，不进行完整编译'
         required: false
@@ -116,6 +106,8 @@ jobs:
             'CONFIG_PACKAGE_dnsmasq-full=y' \
             'CONFIG_PACKAGE_ppp=y' \
             'CONFIG_PACKAGE_ppp-mod-pppoe=y' \
+            'CONFIG_PACKAGE_luci-proto-ppp=y' \
+            'CONFIG_PACKAGE_luci-proto-ipv6=y' \
             'CONFIG_PACKAGE_kmod-ppp=y' \
             'CONFIG_PACKAGE_kmod-pppox=y' \
             'CONFIG_PACKAGE_kmod-pppoe=y' \
@@ -222,32 +214,6 @@ jobs:
           key: ${{ runner.os }}-${{ matrix.variant }}-${{ hashFiles('repo_flag') }}
           restore-keys: |
             ${{ runner.os }}-
-
-      - name: Configure optional PPPoE credentials
-        env:
-          PPPoE_USER: ${{ inputs.pppoe_username || '-' }}
-          PPPoE_PASS: ${{ inputs.pppoe_password || '-' }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-          from shlex import quote
-
-          path = Path("nn6000v2/patches/992_network_config.sh")
-          data = path.read_text()
-          for key, value in (
-              ("PPPOE_USERNAME", os.environ["PPPoE_USER"]),
-              ("PPPOE_PASSWORD", os.environ["PPPoE_PASS"]),
-          ):
-              data = re.sub(
-                  rf"^{key}=.*$",
-                  f"{key}={quote(value)}",
-                  data,
-                  flags=re.MULTILINE,
-              )
-          path.write_text(data)
-          PY
 
       - name: Build selected firmware variant (or run its preflight)
         run: |
