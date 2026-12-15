@@ -20,3 +20,30 @@ remove_attendedsysupgrade() {
         fi
     done
 }
+
+
+# Third-party packages not present in the selected upstream feeds are staged
+# under package/extra so they are indexed by the normal OpenWrt build system.
+clone_openclash() {
+    local temp_dir="$BUILD_DIR/.tmp-openclash"
+    local target_dir="$BUILD_DIR/package/extra/luci-app-openclash"
+    rm -rf "$temp_dir" "$target_dir"
+    git clone --depth 1 -b master https://github.com/vernesong/OpenClash.git "$temp_dir"
+    test -s "$temp_dir/luci-app-openclash/Makefile"
+    mkdir -p "$(dirname "$target_dir")"
+    mv "$temp_dir/luci-app-openclash" "$target_dir"
+    rm -rf "$temp_dir"
+    echo "✓ OpenClash package staged from vernesong/OpenClash"
+}
+
+clone_diskman() {
+    local temp_dir="$BUILD_DIR/.tmp-diskman"
+    local target_dir="$BUILD_DIR/package/extra/luci-app-diskman"
+    rm -rf "$temp_dir" "$target_dir"
+    git clone --depth 1 -b master https://github.com/lisaac/luci-app-diskman.git "$temp_dir"
+    test -s "$temp_dir/applications/luci-app-diskman/Makefile"
+    mkdir -p "$(dirname "$target_dir")"
+    mv "$temp_dir/applications/luci-app-diskman" "$target_dir"
+    rm -rf "$temp_dir"
+    echo "✓ Diskman package staged from lisaac/luci-app-diskman"
+}
