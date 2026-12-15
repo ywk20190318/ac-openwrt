@@ -23,7 +23,7 @@ remove_attendedsysupgrade() {
 
 
 # Third-party packages not present in the selected upstream feeds are staged
-# under package/extra so they are indexed by the normal OpenWrt build system.
+# directly under package/ so they are indexed by the normal OpenWrt build system.
 clone_openclash() {
     local temp_dir="$BUILD_DIR/.tmp-openclash"
     local target_dir="$BUILD_DIR/package/luci-app-openclash"
