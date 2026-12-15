@@ -94,6 +94,47 @@ case "$board_name" in
         ;;
 esac
 
+# Remove stale UCI definitions that would expose forbidden virtual devices in LuCI.
+remove_forbidden_virtual_devices() {
+    local section name device ifname item
+
+    for section in $(uci -q show network | sed -n 's/^network\\.\\([^.=]*\\)=device$/\\1/p'); do
+        name=$(uci -q get "network.${section}.name" 2>/dev/null)
+        case "$name" in
+            dummy0|erspan0)
+                uci -q delete "network.${section}" || return 1
+                echo "Removed forbidden network device definition: $name"
+                ;;
+        esac
+    done
+
+    for section in $(uci -q show network | sed -n 's/^network\\.\\([^.=]*\\)=interface$/\\1/p'); do
+        device=$(uci -q get "network.${section}.device" 2>/dev/null)
+        ifname=$(uci -q get "network.${section}.ifname" 2>/dev/null)
+        case "$device" in
+            dummy0|erspan0)
+                uci -q delete "network.${section}" || return 1
+                echo "Removed interface bound to forbidden device: $device"
+                continue
+                ;;
+        esac
+        for item in $ifname; do
+            case "$item" in
+                dummy0|erspan0)
+                    uci -q delete "network.${section}" || return 1
+                    echo "Removed interface bound to forbidden device: $item"
+                    break
+                    ;;
+            esac
+        done
+    done
+}
+
+remove_forbidden_virtual_devices || {
+    echo "Failed to remove dummy0/erspan0 network configuration" >&2
+    exit 1
+}
+
 # LAN/WAN DNS、IPv6 EUI-64 与 DHCP 默认值（uci-defaults 首次启动执行）
 uci -q batch <<'EOF'
 set network.wan.peerdns='0'
