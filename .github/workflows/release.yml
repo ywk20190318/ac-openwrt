@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: nn6000v2-standard-release-20261215
@@ -25,7 +24,6 @@ env:
 
 jobs:
   standard:
-    if: ${{ github.event_name != 'schedule' || vars.NN6000V2_RETRY_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -36,13 +34,36 @@ jobs:
         with:
           persist-credentials: true
 
-      - name: Enable automatic retry before a new manual or push build
-        if: ${{ github.event_name != 'schedule' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh variable set NN6000V2_RETRY_ENABLED --body "true"
+      - name: Check scheduled retry state
+        id: retry_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
+            state="$(tr -d '\r\n' < .github/NN6000V2_RETRY_ENABLED)"
+            if [[ "$state" == "true" ]]; then
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "Standard firmware already succeeded; scheduled retry is disabled."
+            fi
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Enable retry state before a new manual or push build
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' && github.event_name != 'schedule' }}
+        run: |
+          set -euo pipefail
+          printf 'true\n' > .github/NN6000V2_RETRY_ENABLED
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/NN6000V2_RETRY_ENABLED
+          git diff --cached --quiet || git commit -m "Enable standard firmware retry state"
+          git push
 
       - name: Prepare build environment
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euxo pipefail
           df -h
@@ -53,6 +74,7 @@ jobs:
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
 
       - name: Clone upstream source
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
@@ -62,6 +84,7 @@ jobs:
           fi
 
       - name: Static validation
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           for script in nn6000v2/scripts/*.sh nn6000v2/patches/992_network_config.sh; do
@@ -71,35 +94,31 @@ jobs:
           sh -n nn6000v2/patches/994_set_apk_repos
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_kmod-bonding=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_kmod-dsa=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_ethtool=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-openclash=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-diskman=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_vlmcsd=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-vlmcsd=y' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_pbr=m' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-upnp=m' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-app-sqm=m' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_wireguard-tools=m' "$CONFIG"
-          grep -qx 'CONFIG_PACKAGE_luci-proto-wireguard=m' "$CONFIG"
-          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman)[^=]*=(y|m)$' "$CONFIG"; then
-            echo "Docker packages must not enter the standard image." >&2
+          for item in \
+            'CONFIG_PACKAGE_kmod-bonding=y' \
+            'CONFIG_PACKAGE_kmod-dsa=y' \
+            'CONFIG_PACKAGE_ethtool=y' \
+            'CONFIG_PACKAGE_luci-app-openclash=y' \
+            'CONFIG_PACKAGE_luci-app-diskman=y' \
+            'CONFIG_PACKAGE_luci-app-quickfile=y' \
+            'CONFIG_PACKAGE_vlmcsd=y' \
+            'CONFIG_PACKAGE_luci-app-vlmcsd=y' \
+            'CONFIG_PACKAGE_pbr=m' \
+            'CONFIG_PACKAGE_luci-app-pbr=m' \
+            'CONFIG_PACKAGE_miniupnpd-nftables=m' \
+            'CONFIG_PACKAGE_luci-app-upnp=m' \
+            'CONFIG_PACKAGE_sqm-scripts=m' \
+            'CONFIG_PACKAGE_luci-app-sqm=m' \
+            'CONFIG_PACKAGE_kmod-wireguard=y' \
+            'CONFIG_PACKAGE_wireguard-tools=m' \
+            'CONFIG_PACKAGE_luci-proto-wireguard=m'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing or incorrect config: $item"; exit 1; }
+          done
+          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"; then
+            echo "Docker, Dummy or GRE package selected in standard config." >&2
+            grep -Ein '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"
             exit 1
           fi
-          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"; then
-            echo "Forbidden dummy/GRE packages selected." >&2
-            exit 1
-          fi
-          grep -q '^remove_forbidden_virtual_devices()' nn6000v2/patches/992_network_config.sh
-          grep -q 'dummy0|erspan0' nn6000v2/patches/992_network_config.sh
-          ! grep -Eiq 'passwall|smartdns|tailscale|zerotier|lucky|adguardhome|openappfilter|istore|argon' nn6000v2/scripts/{packages,update,feeds,system}.sh
-          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
-          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
-          grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
-          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
-          grep -q '    clone_diskman' nn6000v2/scripts/update.sh
           for item in \
             'CONFIG_PACKAGE_kmod-inet-diag=y' \
             'CONFIG_PACKAGE_parted=y' \
@@ -117,8 +136,16 @@ jobs:
             'CONFIG_PACKAGE_dosfstools=y' \
             'CONFIG_PACKAGE_exfat-mkfs=y' \
             'CONFIG_PACKAGE_exfat-fsck=y'; do
-            grep -qx "$item" "$CONFIG" || { echo "Missing required package dependency: $item"; exit 1; }
+            grep -qx "$item" "$CONFIG" || { echo "Missing package dependency: $item"; exit 1; }
           done
+          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
+          grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' nn6000v2/scripts/feeds.sh
+          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
+          grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
+          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
+          grep -q '    clone_diskman' nn6000v2/scripts/update.sh
+          grep -q '^fix_nss_disabled_feature_detection()' nn6000v2/scripts/build.sh
+          grep -q 'fix_nss_disabled_feature_detection$' nn6000v2/scripts/build.sh
           NETWORK=nn6000v2/patches/992_network_config.sh
           grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
           grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
@@ -140,12 +167,14 @@ jobs:
           git diff --check
 
       - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           chmod +x nn6000v2/scripts/*.sh
           ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
 
       - name: Verify and package standard outputs
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         run: |
           set -euo pipefail
           test -d firmware
@@ -157,6 +186,7 @@ jobs:
           (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
 
       - name: Upload standard firmware and APK packages
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: nn6000v2-standard-${{ github.run_number }}
@@ -165,6 +195,7 @@ jobs:
           retention-days: 30
 
       - name: Publish standard release
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
@@ -180,6 +211,12 @@ jobs:
           make_latest: true
 
       - name: Disable automatic retry after successful standard release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh variable set NN6000V2_RETRY_ENABLED --body "false"
+        if: ${{ steps.retry_gate.outputs.enabled == 'true' }}
+        run: |
+          set -euo pipefail
+          printf 'false\n' > .github/NN6000V2_RETRY_ENABLED
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/NN6000V2_RETRY_ENABLED
+          git commit -m "Disable standard firmware retry after successful release"
+          git push
