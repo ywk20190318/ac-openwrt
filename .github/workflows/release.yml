@@ -95,7 +95,7 @@ jobs:
             echo "Removed plugin integration remains in build scripts."
             exit 1
           fi
-          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-sqm|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-quickfile|luci-app-mini-diskmanager|luci-app-hd-idle|luci-app-p910nd|luci-theme-argon|luci-app-argon-config|luci-proto-relay|luci-proto-qmi|luci-proto-mbim|luci-proto-wireguard|luci-app-upnp|luci-app-autoreboot|luci-app-dockerman|luci-lib-docker|kmod-nft-fullcone|kmod-nft-nat6)=(y|m)
+          if grep -Eq '^CONFIG_PACKAGE_(luci-app-store|luci-app-istorex|taskd|luci-lib-taskd|luci-lib-xterm|luci-lib-ipkg|luci-app-passwall|luci-app-smartdns|luci-app-tailscale-community|luci-app-zerotier|luci-app-sqm|luci-app-lucky|luci-app-adguardhome|luci-app-ghboost|luci-app-oaf|luci-app-quickfile|luci-app-mini-diskmanager|luci-app-hd-idle|luci-app-p910nd|luci-theme-argon|luci-app-argon-config|luci-proto-relay|luci-proto-qmi|luci-proto-mbim|luci-proto-wireguard|kmod-wireguard|wireguard-tools|luci-app-upnp|luci-app-autoreboot|luci-app-dockerman|luci-lib-docker|kmod-nft-fullcone|kmod-nft-nat6)=(y|m)
             echo "Removed or invalid package remains selected."
             exit 1
           fi
@@ -138,8 +138,8 @@ jobs:
             'CONFIG_PACKAGE_kmod-ip6-tunnel=m' \
             'CONFIG_PACKAGE_kmod-sit=m' \
             'CONFIG_PACKAGE_kmod-fou6=m' \
-            'CONFIG_PACKAGE_kmod-wireguard=m' \
-            'CONFIG_PACKAGE_wireguard-tools=m' \
+            'CONFIG_PACKAGE_kmod-wireguard=n' \
+            'CONFIG_PACKAGE_wireguard-tools=n' \
             'CONFIG_PACKAGE_luci-proto-relay=n' \
             'CONFIG_PACKAGE_kmod-dummy=n' \
             'CONFIG_PACKAGE_kmod-gre=n' \
