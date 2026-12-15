@@ -94,5 +94,20 @@ case "$board_name" in
         ;;
 esac
 
-# 注意：不执行 uci set/commit network.wan，不触碰现有 PPPoE 拨号账号和密码。
+# LAN/WAN DNS、IPv6 EUI-64 与 DHCP 默认值（uci-defaults 首次启动执行）
+uci -q batch <<'EOF'
+set network.wan.peerdns='0'
+delete network.wan.dns
+add_list network.wan.dns='223.5.5.5'
+add_list network.wan.dns='8.8.8.8'
+add_list network.wan.dns='119.29.29.29'
+delete dhcp.lan.dhcp_option
+add_list dhcp.lan.dhcp_option='6,223.5.5.5,8.8.8.8,119.29.29.29'
+set dhcp.lan.leasetime='1d'
+set network.lan.ip6ifaceid='eui64'
+commit network
+commit dhcp
+EOF
+[ $? -eq 0 ] || { echo 'Network defaults configuration failed' >&2; exit 1; }
+# 不修改 network.wan 的 PPPoE username/password。
 exit 0
