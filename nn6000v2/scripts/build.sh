@@ -560,4 +560,13 @@ if find "$FIRMWARE_DIR" -maxdepth 1 -type f -iname '*nowifi*' | grep -q .; then
     exit 1
 fi
 
+# Preserve the complete package feed output as a separate installable APK archive.
+PACKAGE_DIR="$BASE_PATH/../$BUILD_DIR/bin/packages"
+if [[ ! -d "$PACKAGE_DIR" ]] || ! find "$PACKAGE_DIR" -type f -name '*.apk' -print -quit | grep -q .; then
+    echo "Error: package build output is missing; refusing to publish an incomplete firmware release." >&2
+    exit 1
+fi
+tar -czf "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz" -C "$BASE_PATH/../$BUILD_DIR/bin" packages
+test -s "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz"
+
 echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"
