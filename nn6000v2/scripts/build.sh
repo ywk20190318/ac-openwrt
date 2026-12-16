@@ -318,7 +318,7 @@ verify_core_firmware_packages() {
         kmod-ppp kmod-pppox kmod-pppoe \
         kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
-        kmod-8021q kmod-tcp-bbr \
+        kmod-tcp-bbr \
         kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
         kmod-usb-acm kmod-usb-ehci kmod-usb-ohci \
         kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
