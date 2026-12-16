@@ -570,8 +570,184 @@ fix_netfilter_kmod_clash() {
     echo "Netfilter kmod clash workaround applied successfully"
 }
 
+restore_native_fullcone_package() {
+    local source_makefile="$BASE_PATH/packages/fullconenat-nft/Makefile"
+    local target_dir="$BASE_PATH/../$BUILD_DIR/package/network/utils/fullconenat-nft"
+
+    if [ ! -s "$source_makefile" ]; then
+        echo "Missing restored upstream nft-fullcone package definition: $source_makefile" >&2
+        return 1
+    fi
+
+    mkdir -p "$target_dir"
+    cp -f "$source_makefile" "$target_dir/Makefile"
+    grep -q '^  DEPENDS:=+kmod-nft-nat
+fix_nss_disabled_feature_detection
+
+apply_config
+fix_netfilter_kmod_clash
+configure_nginx_webserver
+
+# Modify kernel size to 12MB for ipq60xx devices
+modify_kernel_size() {
+    local ipq60xx_mk_path="$BASE_PATH/../$BUILD_DIR/target/linux/qualcommax/image/ipq60xx.mk"
+    
+    if [ -f "$ipq60xx_mk_path" ]; then
+        # Change KERNEL_SIZE from 6144k to 12288k for link_nn6000 devices
+        if ! sed -n '/link_nn6000-common/,/endef/p' "$ipq60xx_mk_path" | grep -q 'KERNEL_SIZE := 12288k'; then
+            sed -i '/link_nn6000-common/,/endef/{s/KERNEL_SIZE := 6144k/KERNEL_SIZE := 12288k/g}' "$ipq60xx_mk_path"
+        fi
+        if ! sed -n '/link_nn6000-common/,/endef/p' "$ipq60xx_mk_path" | grep -q 'KERNEL_SIZE := 12288k'; then
+            echo "Error: failed to set Link NN6000 kernel size to 12288k." >&2
+            return 1
+        fi
+        echo "Verified KERNEL_SIZE=12288k (12 MiB) for link_nn6000 devices"
+    fi
+}
+
+modify_kernel_size
+
+cd "$BASE_PATH/../$BUILD_DIR"
+make defconfig
+enforce_builtin_nss_ecm_selection
+verify_nginx_webserver_config
+verify_wifi_packages_config
+verify_core_firmware_packages
+verify_no_docker_and_modular_packages
+verify_no_optional_plugins
+verify_virtual_interface_packages
+verify_ipv6_packages_config
+verify_flow_offloading_defaults
+verify_kernel_partition_size
+verify_native_fullcone
+
+# Validate all selected patch series before starting the full build.
+make target/linux/prepare
+verify_core_kernel_filesystems
+verify_docker_kernel_config
+verify_virtual_interface_kernel_config
+make package/libs/libnftnl/prepare
+make package/network/utils/nftables/prepare
+make package/network/config/firewall4/prepare
+
+# Prepare every user-requested built-in app and optional APK package before
+# allowing the full image build to start. These are the actual selected feed
+# paths for the pinned ImmortalWrt feed layout.
+for package_target in \
+    package/luci-app-openclash \
+    package/luci-app-diskman \
+    package/feeds/openwrt_packages/luci-app-quickfile \
+    package/feeds/openwrt_packages/quickfile \
+    package/feeds/luci/luci-app-vlmcsd \
+    package/feeds/packages/vlmcsd \
+    package/feeds/luci/luci-app-pbr \
+    package/feeds/packages/pbr \
+    package/feeds/luci/luci-app-upnp \
+    package/feeds/packages/miniupnpd \
+    package/feeds/luci/luci-app-sqm \
+    package/feeds/packages/sqm-scripts \
+    package/network/utils/wireguard-tools; do
+    if [[ ! -s "$package_target/Makefile" ]]; then
+        echo "Required package Makefile missing before prepare: $package_target" >&2
+        exit 1
+    fi
+    make "$package_target/prepare"
+done
+
+if [[ $Build_Mod == "debug" ]]; then
+    exit 0
+fi
+
+TARGET_DIR="$BASE_PATH/../$BUILD_DIR/bin/targets"
+if [[ -d $TARGET_DIR ]]; then
+    find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec rm -f {} +
+fi
+
+make download -j$(($(nproc) * 2))
+make -j$(($(nproc) + 1)) || make -j1 V=s
+
+# Verify the image manifest matches the requested firmware variant.
+while IFS= read -r manifest; do
+    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+        echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
+        exit 1
+    fi
+    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)[[:space:]]' "$manifest"; then
+        echo "Docker package found in standard firmware manifest: $manifest" >&2
+        exit 1
+    fi
+    if [[ "$Build_Variant" == "docker" ]]; then
+        for pkg in docker dockerd containerd runc luci-app-dockerman luci-lib-docker; do
+            grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+                echo "Docker firmware manifest is missing $pkg: $manifest" >&2
+                exit 1
+            }
+        done
+    fi
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
+
+# Verify requested built-in apps are in the image and optional apps remain APK-only.
+while IFS= read -r manifest; do
+    for pkg in luci-app-openclash luci-app-diskman luci-app-quickfile vlmcsd luci-app-vlmcsd; do
+        grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+            echo "Requested built-in package is missing from image manifest: $pkg ($manifest)" >&2
+            exit 1
+        }
+    done
+    for pkg in pbr luci-app-pbr miniupnpd-nftables luci-app-upnp sqm-scripts luci-app-sqm wireguard-tools luci-proto-wireguard; do
+        if grep -Eiq "^$pkg[[:space:]]" "$manifest"; then
+            echo "Optional package must remain a standalone APK, not enter the firmware image: $pkg ($manifest)" >&2
+            exit 1
+        fi
+    done
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
+
+# NSS and PPPoE datapath components must be present in the final image.
+while IFS= read -r manifest; do
+    for pkg in kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
+        kmod-qca-nss-crypto kmod-qca-nss-drv-pppoe \
+        ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe; do
+        grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
+            echo "Required NSS/PPPoE package is missing from image manifest: $pkg ($manifest)" >&2
+            exit 1
+        }
+    done
+done < <(find "$TARGET_DIR" -type f -name '*.manifest')
+
+# Preserve both variants in one release; prefix names to avoid collisions.
+FIRMWARE_DIR="$BASE_PATH/../firmware"
+mkdir -p "$FIRMWARE_DIR"
+find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec sh -c '
+    variant="$1"; outdir="$2"; shift 2
+    for file do
+        cp -f "$file" "$outdir/$variant-$(basename "$file")"
+    done
+' sh "$Build_Variant" "$FIRMWARE_DIR" {} +
+if find "$FIRMWARE_DIR" -maxdepth 1 -type f -iname '*nowifi*' | grep -q .; then
+    echo "Error: NoWiFi artifact detected in firmware output." >&2
+    exit 1
+fi
+
+# Preserve the complete package feed output as a separate installable APK archive.
+PACKAGE_DIR="$BASE_PATH/../$BUILD_DIR/bin/packages"
+if [[ ! -d "$PACKAGE_DIR" ]] || ! find "$PACKAGE_DIR" -type f -name '*.apk' -print -quit | grep -q .; then
+    echo "Error: package build output is missing; refusing to publish an incomplete firmware release." >&2
+    exit 1
+fi
+tar -czf "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz" -C "$BASE_PATH/../$BUILD_DIR/bin" packages
+test -s "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz"
+
+echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"
+ "$target_dir/Makefile" || {
+        echo "Unexpected nft-fullcone dependency definition; refusing to continue." >&2
+        return 1
+    }
+    echo "Restored upstream nft-fullcone package definition (dependency: +kmod-nft-nat)."
+}
+
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
 
+restore_native_fullcone_package
 remove_virtual_network_device_defaults
 fix_nss_disabled_feature_detection
 
