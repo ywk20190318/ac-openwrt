@@ -111,6 +111,66 @@ remove_virtual_network_device_defaults() {
     echo "Removed upstream NSS GRE/EoGRE default packages."
 }
 
+# The upstream PPPoE client package currently hard-depends on kmod-bonding.
+# NN6000V2 does not use LAG/bond interfaces, and its standard image intentionally
+# excludes the unsupported bonding package. Keep PPPoE offload while removing
+# only that optional LAG dependency from the PPPoE package stanza.
+fix_nss_pppoe_bonding_dependency() {
+    local clients_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-clients/Makefile"
+
+    [[ -s "$clients_mk" ]] || {
+        echo "Qualcomm NSS clients Makefile is missing." >&2
+        return 1
+    }
+
+    python3 - "$clients_mk" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+start = text.find("define KernelPackage/qca-nss-drv-pppoe\n")
+if start < 0:
+    raise SystemExit("NSS PPPoE package stanza was not found; refusing to patch.")
+end = text.find("\nendef", start)
+if end < 0:
+    raise SystemExit("NSS PPPoE package stanza is incomplete; refusing to patch.")
+block = text[start:end]
+lines = block.splitlines(keepends=True)
+matches = [
+    i for i, line in enumerate(lines)
+    if line.strip().startswith("+kmod-bonding") and line.strip().endswith("\\")
+]
+if len(matches) == 1:
+    lines.pop(matches[0])
+    text = text[:start] + "".join(lines) + text[end:]
+    path.write_text(text)
+    print("Removed optional kmod-bonding/LAG dependency from NSS PPPoE package only.")
+elif len(matches) == 0 and "+kmod-bonding" not in block:
+    print("NSS PPPoE package already has no bonding/LAG dependency.")
+else:
+    raise SystemExit(f"Unexpected number or format of PPPoE bonding dependencies: {len(matches)}")
+PY
+
+    python3 - "$clients_mk" <<'PY'
+from pathlib import Path
+import sys
+
+text = Path(sys.argv[1]).read_text()
+start = text.find("define KernelPackage/qca-nss-drv-pppoe\n")
+end = text.find("\nendef", start)
+if start < 0 or end < 0:
+    raise SystemExit("NSS PPPoE package stanza is missing after patch.")
+block = text[start:end]
+if "+kmod-bonding" in block:
+    raise SystemExit("NSS PPPoE still depends on kmod-bonding.")
+for dep in ("+kmod-qca-nss-drv", "+kmod-ppp", "+kmod-pppoe"):
+    if dep not in block:
+        raise SystemExit(f"Required NSS PPPoE dependency was lost: {dep}")
+print("NSS PPPoE dependency set verified without bonding; driver and PPP dependencies retained.")
+PY
+}
+
 fix_nss_disabled_feature_detection() {
     local drv_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-drv/Makefile"
     local ecm_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-ecm/Makefile"
@@ -339,7 +399,7 @@ verify_core_firmware_packages() {
                 echo "${package_key} is absent from .config" >&2
             fi
             echo "Qualcomm NSS feature/dependency state after defconfig:" >&2
-            grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool))=' "$config_path" >&2 || true
+            grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_BONDING|CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-bonding|kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool))=' "$config_path" >&2 || true
             grep -E '^# (CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool)) is not set$' "$config_path" >&2 || true
             if [[ -s tmp/.packageinfo ]]; then
                 awk -v wanted="Package: ${package}" 'BEGIN { RS = "" } index($0, wanted "\n") == 1 { print }' tmp/.packageinfo >&2
@@ -570,6 +630,7 @@ fix_netfilter_kmod_clash() {
 
 remove_virtual_network_device_defaults
 fix_nss_disabled_feature_detection
+fix_nss_pppoe_bonding_dependency
 
 apply_config
 fix_netfilter_kmod_clash
