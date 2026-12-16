@@ -268,7 +268,11 @@ enforce_builtin_nss_ecm_selection() {
         CONFIG_TARGET_qualcommax \
         CONFIG_PACKAGE_ethtool \
         CONFIG_PACKAGE_kmod-nf-conntrack \
-        CONFIG_PACKAGE_kmod-qca-nss-drv; do
+        CONFIG_PACKAGE_kmod-qca-nss-drv \
+        CONFIG_NSS_DRV_CRYPTO_ENABLE \
+        CONFIG_NSS_DRV_IPV6_ENABLE \
+        CONFIG_NSS_DRV_PPPOE_ENABLE \
+        CONFIG_NSS_DRV_VIRT_IF_ENABLE; do
         grep -qx "${dependency}=y" "$config_path" || {
             echo "Cannot embed NSS ECM: required dependency is not built in: ${dependency}" >&2
             return 1
@@ -325,12 +329,20 @@ verify_core_firmware_packages() {
         kmod-tun kmod-wireguard kmod-sched-core kmod-sched-cake kmod-ifb kmod-sched-ctinfo; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
-            if [[ "$package" == "kmod-qca-nss-ecm" ]]; then
-                echo "NSS/ECM dependency state after defconfig:" >&2
-                grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_PACKAGE_(kmod-qca-nss-ecm|kmod-qca-nss-drv|kmod-qca-nss-dp|kmod-qca-ssdk|kmod-nf-conntrack|ethtool))=|^# CONFIG_PACKAGE_(kmod-qca-nss-ecm|kmod-qca-nss-drv|kmod-qca-nss-dp|kmod-qca-ssdk|kmod-nf-conntrack|ethtool) is not set' "$config_path" >&2 || true
-                if [[ -s tmp/.packageinfo ]]; then
-                    awk 'BEGIN { RS = "" } /Package: kmod-qca-nss-ecm([\n]|$)/ { print }' tmp/.packageinfo >&2
-                fi
+            echo "Resolved config state for ${package}:" >&2
+            local package_key="CONFIG_PACKAGE_${package}"
+            if grep -q "^${package_key}=" "$config_path"; then
+                grep -E "^${package_key}=" "$config_path" >&2
+            elif grep -q "^# ${package_key} is not set$" "$config_path"; then
+                grep -E "^# ${package_key} is not set$" "$config_path" >&2
+            else
+                echo "${package_key} is absent from .config" >&2
+            fi
+            echo "Qualcomm NSS feature/dependency state after defconfig:" >&2
+            grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool))=' "$config_path" >&2 || true
+            grep -E '^# (CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool)) is not set$' "$config_path" >&2 || true
+            if [[ -s tmp/.packageinfo ]]; then
+                awk -v wanted="Package: ${package}" 'BEGIN { RS = "" } index($0, wanted "\\n") == 1 { print }' tmp/.packageinfo >&2
             fi
             return 1
         }
