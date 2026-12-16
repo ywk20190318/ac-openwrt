@@ -212,4 +212,4 @@ jobs:
             - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
             - Qualcomm NSS/ECM 硬件加速以设备实测为准
           make_latest: true
-
+# Compile trigger: run the standard NN6000V2 build after the PR #9 validation fix.
