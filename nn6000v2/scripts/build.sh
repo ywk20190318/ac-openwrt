@@ -288,7 +288,7 @@ if len(matches) != 1:
 old = lines[matches[0]]
 if old != key + "=y":
     lines[matches[0]] = key + "=y"
-    path.write_text("\\n".join(lines) + "\\n")
+    path.write_text("\n".join(lines) + "\n")
     print(f"Restored built-in firmware selection: {old} -> {key}=y")
 else:
     print(f"Built-in firmware selection retained: {key}=y")
