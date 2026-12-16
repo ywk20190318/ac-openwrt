@@ -254,6 +254,50 @@ verify_virtual_interface_kernel_config() {
     echo "Dummy and GRE kernel drivers are disabled."
 }
 
+enforce_builtin_nss_ecm_selection() {
+    local config_path="$BASE_PATH/../$BUILD_DIR/.config"
+
+    # defconfig currently demotes this nonshared Qualcomm kernel package from
+    # the requested image selection (y) to a standalone module (m), despite
+    # all mandatory dependencies remaining built in. Restore the explicit
+    # firmware selection after Kconfig normalization, before any prepare/build
+    # target can consume the resolved configuration.
+    for dependency in \
+        CONFIG_TARGET_qualcommax \
+        CONFIG_PACKAGE_ethtool \
+        CONFIG_PACKAGE_kmod-nf-conntrack \
+        CONFIG_PACKAGE_kmod-qca-nss-drv; do
+        grep -qx "${dependency}=y" "$config_path" || {
+            echo "Cannot embed NSS ECM: required dependency is not built in: ${dependency}" >&2
+            return 1
+        }
+    done
+
+    python3 - "$config_path" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+lines = path.read_text().splitlines()
+key = "CONFIG_PACKAGE_kmod-qca-nss-ecm"
+matches = [i for i, line in enumerate(lines) if line.startswith(key + "=") or line == "# " + key + " is not set"]
+if len(matches) != 1:
+    raise SystemExit(f"Expected exactly one {key} setting, found {len(matches)}")
+old = lines[matches[0]]
+if old != key + "=y":
+    lines[matches[0]] = key + "=y"
+    path.write_text("\\n".join(lines) + "\\n")
+    print(f"Restored built-in firmware selection: {old} -> {key}=y")
+else:
+    print(f"Built-in firmware selection retained: {key}=y")
+PY
+
+    grep -qx 'CONFIG_PACKAGE_kmod-qca-nss-ecm=y' "$config_path" || {
+        echo "NSS ECM was not retained as a built-in firmware package." >&2
+        return 1
+    }
+}
+
 verify_core_firmware_packages() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local package
@@ -538,6 +582,7 @@ modify_kernel_size
 
 cd "$BASE_PATH/../$BUILD_DIR"
 make defconfig
+enforce_builtin_nss_ecm_selection
 verify_nginx_webserver_config
 verify_wifi_packages_config
 verify_core_firmware_packages
