@@ -223,6 +223,11 @@ verify_core_kernel_filesystems() {
         return 1
     }
 
+    # VLAN 802.1Q is built into this upstream kernel; it is not a standalone kmod package.
+    grep -q '^CONFIG_VLAN_8021Q=y$' "$kernel_config" || {
+        echo "802.1Q VLAN support is not built into the kernel." >&2
+        return 1
+    }
     # OverlayFS and SquashFS are built into this upstream kernel, not separate kmod packages.
     grep -q '^CONFIG_OVERLAY_FS=y$' "$kernel_config" || {
         echo "OverlayFS is not built into the kernel." >&2
@@ -318,7 +323,7 @@ verify_core_firmware_packages() {
         kmod-ppp kmod-pppox kmod-pppoe \
         kmod-nft-core kmod-nft-nat kmod-nf-nat \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
-        kmod-8021q kmod-tcp-bbr \
+        kmod-tcp-bbr \
         kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
         kmod-usb-acm kmod-usb-ehci kmod-usb-ohci \
         kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
