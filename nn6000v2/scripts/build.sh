@@ -279,6 +279,13 @@ verify_core_firmware_packages() {
         kmod-tun kmod-wireguard kmod-sched-core kmod-sched-cake kmod-ifb kmod-sched-ctinfo; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
+            if [[ "$package" == "kmod-qca-nss-ecm" ]]; then
+                echo "NSS/ECM dependency state after defconfig:" >&2
+                grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_PACKAGE_(kmod-qca-nss-ecm|kmod-qca-nss-drv|kmod-qca-nss-dp|kmod-qca-ssdk|kmod-nf-conntrack|ethtool))=|^# CONFIG_PACKAGE_(kmod-qca-nss-ecm|kmod-qca-nss-drv|kmod-qca-nss-dp|kmod-qca-ssdk|kmod-nf-conntrack|ethtool) is not set' "$config_path" >&2 || true
+                if [[ -s tmp/.packageinfo ]]; then
+                    awk 'BEGIN { RS = "" } /Package: kmod-qca-nss-ecm([\n]|$)/ { print }' tmp/.packageinfo >&2
+                fi
+            fi
             return 1
         }
     done
