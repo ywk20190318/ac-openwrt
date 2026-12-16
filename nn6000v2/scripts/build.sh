@@ -125,31 +125,31 @@ fix_nss_pppoe_bonding_dependency() {
 
     python3 - "$clients_mk" <<'PY'
 from pathlib import Path
-import re
 import sys
 
 path = Path(sys.argv[1])
 text = path.read_text()
-start_marker = "define KernelPackage/qca-nss-drv-pppoe\\n"
-start = text.find(start_marker)
+start = text.find("define KernelPackage/qca-nss-drv-pppoe\n")
 if start < 0:
     raise SystemExit("NSS PPPoE package stanza was not found; refusing to patch.")
-end = text.find("endef", start)
+end = text.find("\nendef", start)
 if end < 0:
     raise SystemExit("NSS PPPoE package stanza is incomplete; refusing to patch.")
 block = text[start:end]
-pattern = re.compile(r"(?m)^[ \\t]*\\+kmod-bonding[ \\t]*\\\\\\n")
-updated, count = pattern.subn("", block)
-if count == 0:
-    if re.search(r"(?m)^[ \\t]*\\+kmod-bonding\\b", block):
-        raise SystemExit("Unexpected NSS PPPoE bonding dependency syntax; refusing to patch.")
-    print("NSS PPPoE package already has no bonding/LAG dependency.")
-else:
-    if count != 1:
-        raise SystemExit(f"Expected one PPPoE bonding dependency, found {count}.")
-    text = text[:start] + updated + text[end:]
+lines = block.splitlines(keepends=True)
+matches = [
+    i for i, line in enumerate(lines)
+    if line.strip().startswith("+kmod-bonding") and line.strip().endswith("\\")
+]
+if len(matches) == 1:
+    lines.pop(matches[0])
+    text = text[:start] + "".join(lines) + text[end:]
     path.write_text(text)
     print("Removed optional kmod-bonding/LAG dependency from NSS PPPoE package only.")
+elif len(matches) == 0 and "+kmod-bonding" not in block:
+    print("NSS PPPoE package already has no bonding/LAG dependency.")
+else:
+    raise SystemExit(f"Unexpected number or format of PPPoE bonding dependencies: {len(matches)}")
 PY
 
     python3 - "$clients_mk" <<'PY'
@@ -157,10 +157,12 @@ from pathlib import Path
 import sys
 
 text = Path(sys.argv[1]).read_text()
-start = text.find("define KernelPackage/qca-nss-drv-pppoe\\n")
-end = text.find("endef", start)
+start = text.find("define KernelPackage/qca-nss-drv-pppoe\n")
+end = text.find("\nendef", start)
+if start < 0 or end < 0:
+    raise SystemExit("NSS PPPoE package stanza is missing after patch.")
 block = text[start:end]
-if start < 0 or end < 0 or "+kmod-bonding" in block:
+if "+kmod-bonding" in block:
     raise SystemExit("NSS PPPoE still depends on kmod-bonding.")
 for dep in ("+kmod-qca-nss-drv", "+kmod-ppp", "+kmod-pppoe"):
     if dep not in block:
