@@ -104,7 +104,6 @@ jobs:
             'CONFIG_PACKAGE_ethtool=y' \
             'CONFIG_NSS_DRV_CRYPTO_ENABLE=y' \
             'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
-            'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
             'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
             'CONFIG_PACKAGE_luci-app-openclash=y' \
             'CONFIG_PACKAGE_luci-app-diskman=y' \
@@ -153,9 +152,7 @@ jobs:
           grep -q '    clone_openclash' nn6000v2/scripts/update.sh
           grep -q '    clone_diskman' nn6000v2/scripts/update.sh
           grep -q '^fix_nss_disabled_feature_detection()' nn6000v2/scripts/build.sh
-          grep -q '^fix_nss_pppoe_bonding_dependency()' nn6000v2/scripts/build.sh
           grep -q 'fix_nss_disabled_feature_detection$' nn6000v2/scripts/build.sh
-          grep -q 'fix_nss_pppoe_bonding_dependency$' nn6000v2/scripts/build.sh
           NETWORK=nn6000v2/patches/992_network_config.sh
           grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
           grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
