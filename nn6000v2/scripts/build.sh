@@ -257,6 +257,8 @@ verify_virtual_interface_kernel_config() {
 enforce_builtin_nss_ecm_selection() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
 
+    echo "Ensuring Qualcomm NSS ECM is embedded in the standard firmware image."
+
     # defconfig currently demotes this nonshared Qualcomm kernel package from
     # the requested image selection (y) to a standalone module (m), despite
     # all mandatory dependencies remaining built in. Restore the explicit
