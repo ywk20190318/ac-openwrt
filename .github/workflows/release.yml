@@ -102,6 +102,10 @@ jobs:
           for item in \
             'CONFIG_PACKAGE_kmod-dsa=y' \
             'CONFIG_PACKAGE_ethtool=y' \
+            'CONFIG_NSS_DRV_CRYPTO_ENABLE=y' \
+            'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
+            'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
+            'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
             'CONFIG_PACKAGE_luci-app-openclash=y' \
             'CONFIG_PACKAGE_luci-app-diskman=y' \
             'CONFIG_PACKAGE_luci-app-quickfile=y' \
