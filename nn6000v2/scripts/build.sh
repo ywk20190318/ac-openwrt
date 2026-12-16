@@ -342,7 +342,7 @@ verify_core_firmware_packages() {
             grep -E '^(CONFIG_TARGET_qualcommax|CONFIG_TARGET_qualcommax_ipq60xx|CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool))=' "$config_path" >&2 || true
             grep -E '^# (CONFIG_NSS_DRV_(CRYPTO|IPV6|PPPOE|VIRT_IF)_ENABLE|CONFIG_PACKAGE_(kmod-qca-nss-(drv|ecm|dp|crypto|drv-pppoe)|kmod-qca-ssdk|kmod-nf-conntrack|kmod-pppoe|ethtool)) is not set$' "$config_path" >&2 || true
             if [[ -s tmp/.packageinfo ]]; then
-                awk -v wanted="Package: ${package}" 'BEGIN { RS = "" } index($0, wanted "\\n") == 1 { print }' tmp/.packageinfo >&2
+                awk -v wanted="Package: ${package}" 'BEGIN { RS = "" } index($0, wanted "\n") == 1 { print }' tmp/.packageinfo >&2
             fi
             return 1
         }
