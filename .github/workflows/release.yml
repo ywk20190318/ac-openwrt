@@ -197,7 +197,7 @@ jobs:
           find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
           test -s firmware/standard-packages.tar.gz
           cp upstream_commit.txt firmware/
-          printf 'Build date: %s\\nUpstream: %s\\nVariant: standard\\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
           (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
 
       - name: Upload standard firmware and APK packages
