@@ -321,7 +321,7 @@ verify_core_firmware_packages() {
         luci-nginx nginx-ssl nginx-mod-luci nginx-mod-ubus uwsgi uwsgi-luci-support \
         dnsmasq-full ppp ppp-mod-pppoe luci-proto-ppp luci-proto-ipv6 \
         kmod-ppp kmod-pppox kmod-pppoe \
-        kmod-nft-core kmod-nft-nat kmod-nf-nat \
+        kmod-nft-core kmod-nft-nat kmod-nf-nat kmod-nf-nat6 \
         kmod-nf-conntrack kmod-nf-conntrack-netlink \
         kmod-tcp-bbr \
         kmod-fs-exfat kmod-fs-vfat kmod-fs-ext4 kmod-fs-f2fs kmod-fs-ntfs3 kmod-fs-squashfs \
@@ -329,7 +329,7 @@ verify_core_firmware_packages() {
         kmod-usb-serial-qualcomm kmod-usb-serial-option kmod-usb-serial-wwan \
         kmod-usb-storage kmod-usb-storage-extras kmod-usb-storage-uas \
         kmod-usb2 kmod-usb3 kmod-usb-dwc3 kmod-usb-xhci-hcd \
-        kmod-nft-fullcone kmod-nft-nat6 kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
+        kmod-nft-fullcone kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev \
         kmod-tun kmod-wireguard kmod-sched-core kmod-sched-cake kmod-ifb kmod-sched-ctinfo; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required firmware package is missing after defconfig: ${package}" >&2
@@ -487,7 +487,7 @@ verify_native_fullcone() {
     local package
 
     for package in \
-        kmod-nft-fullcone kmod-nft-nat kmod-nft-nat6 \
+        kmod-nft-fullcone kmod-nft-nat \
         kmod-nft-offload kmod-nft-bridge kmod-nft-queue kmod-nft-netdev; do
         grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path" || {
             echo "Required native nftables FullCone package is missing: ${package}" >&2
