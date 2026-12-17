@@ -26,6 +26,7 @@ define KernelPackage/nft-fullcone
   TITLE:=nftables fullcone expression support
   FILES:= $(PKG_BUILD_DIR)/src/nft_fullcone.ko
   KCONFIG:= \
+    CONFIG_NFT_FULLCONE \
     CONFIG_NF_CONNTRACK_EVENTS=y \
     CONFIG_NF_CONNTRACK_CHAIN_EVENTS=y
   AUTOLOAD:=$(call AutoProbe,nft_fullcone)
@@ -41,5 +42,10 @@ endef
 define Build/Compile
 	+$(KERNEL_MAKE) M="$(PKG_BUILD_DIR)/src" modules
 endef
+
+# CONFIG_NFT_FULLCONE belongs to this out-of-tree module; the kernel's
+# own Kconfig does not source the module's Kconfig, so syncconfig drops it.
+# Keep it visible to include/kernel.mk so the generated kmod is not an empty APK.
+CONFIG_NFT_FULLCONE=m
 
 $(eval $(call KernelPackage,nft-fullcone))
