@@ -111,6 +111,67 @@ remove_virtual_network_device_defaults() {
     echo "Removed upstream NSS GRE/EoGRE default packages."
 }
 
+install_virtual_device_cleanup_service() {
+    local overlay="$BASE_PATH/../$BUILD_DIR/files"
+    local init_script="$overlay/etc/init.d/cleanup-virtual-devices"
+    local rc_link="$overlay/etc/rc.d/S99cleanup-virtual-devices"
+
+    mkdir -p "$overlay/etc/init.d" "$overlay/etc/rc.d"
+    cat > "$init_script" <<'EOF'
+#!/bin/sh /etc/rc.common
+# Remove unwanted runtime netdevices after NSS and netifd have initialized.
+# NSS virtual-interface support remains enabled; only these two device names
+# are removed from the running network namespace.
+START=99
+STOP=10
+
+start() {
+    local dev
+    for dev in dummy0 erspan0; do
+        if ip link show dev "$dev" >/dev/null 2>&1; then
+            ip link set dev "$dev" down >/dev/null 2>&1 || true
+            if ip link delete dev "$dev" >/dev/null 2>&1; then
+                logger -t cleanup-virtual-devices "removed $dev"
+            else
+                logger -t cleanup-virtual-devices -p daemon.warning "could not remove $dev; driver may own a non-deletable interface"
+            fi
+        fi
+    done
+
+    # Also remove stale UCI device/interface definitions so LuCI does not
+    # retain entries after the runtime netdevices have disappeared.
+    local section name device ifname item
+    for section in $(uci -q show network | sed -n 's/^network\\.\\([^.=]*\\)=device$/\\1/p'); do
+        name=$(uci -q get "network.$section.name" 2>/dev/null)
+        case "$name" in
+            dummy0|erspan0) uci -q delete "network.$section" || true ;;
+        esac
+    done
+    for section in $(uci -q show network | sed -n 's/^network\\.\\([^.=]*\\)=interface$/\\1/p'); do
+        device=$(uci -q get "network.$section.device" 2>/dev/null)
+        ifname=$(uci -q get "network.$section.ifname" 2>/dev/null)
+        case "$device" in
+            dummy0|erspan0) uci -q delete "network.$section" || continue ;;
+        esac
+        for item in $ifname; do
+            case "$item" in
+                dummy0|erspan0) uci -q delete "network.$section" || true; break ;;
+            esac
+        done
+    done
+    uci -q commit network
+}
+EOF
+    chmod 0755 "$init_script"
+    ln -snf ../init.d/cleanup-virtual-devices "$rc_link"
+
+    [ -x "$init_script" ] && [ -L "$rc_link" ] || {
+        echo "Failed to install final-image virtual-device cleanup service." >&2
+        return 1
+    }
+    echo "Installed late-boot cleanup for dummy0/erspan0; NSS virtual interfaces stay enabled."
+}
+
 fix_nss_disabled_feature_detection() {
     local drv_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-drv/Makefile"
     local ecm_mk="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-ecm/Makefile"
@@ -600,6 +661,7 @@ restore_native_fullcone_package() {
 
 restore_native_fullcone_package
 remove_virtual_network_device_defaults
+install_virtual_device_cleanup_service
 fix_nss_disabled_feature_detection
 
 apply_config
