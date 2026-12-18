@@ -275,8 +275,7 @@ enforce_builtin_nss_ecm_selection() {
         CONFIG_PACKAGE_kmod-nf-conntrack \
         CONFIG_PACKAGE_kmod-qca-nss-drv \
         CONFIG_NSS_DRV_CRYPTO_ENABLE \
-        CONFIG_NSS_DRV_IPV6_ENABLE \
-        do
+        CONFIG_NSS_DRV_IPV6_ENABLE; do
         grep -qx "${dependency}=y" "$config_path" || {
             echo "Cannot embed NSS ECM: required dependency is not built in: ${dependency}" >&2
             return 1
