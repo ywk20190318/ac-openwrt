@@ -120,9 +120,357 @@ jobs:
             'CONFIG_PACKAGE_luci-proto-wireguard=m'; do
             grep -qx "$item" "$CONFIG" || { echo "Missing or incorrect config: $item"; exit 1; }
           done
-          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"; then
-            echo "Docker, Dummy or GRE package selected in standard config." >&2
-            grep -Ein '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre|eogremgr)[^=]*=(y|m)$' "$CONFIG"
+          if grep -Eiq '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre6|eogremgr)[^=]*=(y|m)$|^CONFIG_PACKAGE_kmod-qca-nss-drv-gre=(y|m)            exit 1
+          fi
+          for item in \
+            'CONFIG_PACKAGE_kmod-inet-diag=y' \
+            'CONFIG_PACKAGE_parted=y' \
+            'CONFIG_PACKAGE_blkid=y' \
+            'CONFIG_PACKAGE_smartmontools=y' \
+            'CONFIG_PACKAGE_e2fsprogs=y' \
+            'CONFIG_PACKAGE_lsblk=y' \
+            'CONFIG_PACKAGE_kmod-fs-btrfs=y' \
+            'CONFIG_PACKAGE_kmod-fs-msdos=y' \
+            'CONFIG_PACKAGE_kmod-nls-base=y' \
+            'CONFIG_PACKAGE_kmod-nls-utf8=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp932=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp936=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp950=y' \
+            'CONFIG_PACKAGE_dosfstools=y' \
+            'CONFIG_PACKAGE_exfat-mkfs=y' \
+            'CONFIG_PACKAGE_exfat-fsck=y'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing package dependency: $item"; exit 1; }
+          done
+          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
+          grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' nn6000v2/scripts/feeds.sh
+          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
+          grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
+          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
+          grep -q '    clone_diskman' nn6000v2/scripts/update.sh
+          grep -q '^fix_nss_disabled_feature_detection()' nn6000v2/scripts/build.sh
+          grep -q 'fix_nss_disabled_feature_detection          grep -q '^  DEPENDS:=+kmod-nft-nat$' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -q 'CONFIG_NFT_FULLCONE' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -qx 'CONFIG_NFT_FULLCONE=m' nn6000v2/packages/fullconenat-nft/Makefile
+          NETWORK=nn6000v2/patches/992_network_config.sh
+          grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
+          grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
+          grep -q 'WIFI_5G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_2G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_5G_SSID="500/5"' "$NETWORK"
+          grep -q 'WIFI_5G_KEY="88888888"' "$NETWORK"
+          grep -q "country='US'" "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
+          grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" nn6000v2/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' nn6000v2/patches/991_custom_settings
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x nn6000v2/scripts/*.sh
+          bash ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
+          test -s firmware/standard-packages.tar.gz
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nn6000v2-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## Link NN6000V2 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
+ nn6000v2/scripts/build.sh
+          grep -q '^install_virtual_device_cleanup_service()' nn6000v2/scripts/build.sh
+          grep -q 'cleanup-virtual-devices' nn6000v2/scripts/build.sh
+          grep -q 'NSS virtual interfaces stay enabled' nn6000v2/scripts/build.sh
+          grep -q '^  DEPENDS:=+kmod-nft-nat$' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -q 'CONFIG_NFT_FULLCONE' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -qx 'CONFIG_NFT_FULLCONE=m' nn6000v2/packages/fullconenat-nft/Makefile
+          NETWORK=nn6000v2/patches/992_network_config.sh
+          grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
+          grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
+          grep -q 'WIFI_5G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_2G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_5G_SSID="500/5"' "$NETWORK"
+          grep -q 'WIFI_5G_KEY="88888888"' "$NETWORK"
+          grep -q "country='US'" "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
+          grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" nn6000v2/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' nn6000v2/patches/991_custom_settings
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x nn6000v2/scripts/*.sh
+          bash ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
+          test -s firmware/standard-packages.tar.gz
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nn6000v2-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## Link NN6000V2 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
+ "$CONFIG"; then
+            echo "Docker, Dummy, GRE6 or NSS GRE/EoGRE manager package selected in standard config." >&2
+            grep -Ein '^CONFIG_PACKAGE_[^=]*(docker|dockerman|dummy|gre6|eogremgr)[^=]*=(y|m)$|^CONFIG_PACKAGE_kmod-qca-nss-drv-gre=(y|m)            exit 1
+          fi
+          for item in \
+            'CONFIG_PACKAGE_kmod-inet-diag=y' \
+            'CONFIG_PACKAGE_parted=y' \
+            'CONFIG_PACKAGE_blkid=y' \
+            'CONFIG_PACKAGE_smartmontools=y' \
+            'CONFIG_PACKAGE_e2fsprogs=y' \
+            'CONFIG_PACKAGE_lsblk=y' \
+            'CONFIG_PACKAGE_kmod-fs-btrfs=y' \
+            'CONFIG_PACKAGE_kmod-fs-msdos=y' \
+            'CONFIG_PACKAGE_kmod-nls-base=y' \
+            'CONFIG_PACKAGE_kmod-nls-utf8=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp932=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp936=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp950=y' \
+            'CONFIG_PACKAGE_dosfstools=y' \
+            'CONFIG_PACKAGE_exfat-mkfs=y' \
+            'CONFIG_PACKAGE_exfat-fsck=y'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing package dependency: $item"; exit 1; }
+          done
+          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
+          grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' nn6000v2/scripts/feeds.sh
+          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
+          grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
+          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
+          grep -q '    clone_diskman' nn6000v2/scripts/update.sh
+          grep -q '^fix_nss_disabled_feature_detection()' nn6000v2/scripts/build.sh
+          grep -q 'fix_nss_disabled_feature_detection          grep -q '^  DEPENDS:=+kmod-nft-nat$' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -q 'CONFIG_NFT_FULLCONE' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -qx 'CONFIG_NFT_FULLCONE=m' nn6000v2/packages/fullconenat-nft/Makefile
+          NETWORK=nn6000v2/patches/992_network_config.sh
+          grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
+          grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
+          grep -q 'WIFI_5G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_2G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_5G_SSID="500/5"' "$NETWORK"
+          grep -q 'WIFI_5G_KEY="88888888"' "$NETWORK"
+          grep -q "country='US'" "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
+          grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" nn6000v2/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' nn6000v2/patches/991_custom_settings
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x nn6000v2/scripts/*.sh
+          bash ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
+          test -s firmware/standard-packages.tar.gz
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nn6000v2-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## Link NN6000V2 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
+ nn6000v2/scripts/build.sh
+          grep -q '^install_virtual_device_cleanup_service()' nn6000v2/scripts/build.sh
+          grep -q 'cleanup-virtual-devices' nn6000v2/scripts/build.sh
+          grep -q 'NSS virtual interfaces stay enabled' nn6000v2/scripts/build.sh
+          grep -q '^  DEPENDS:=+kmod-nft-nat$' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -q 'CONFIG_NFT_FULLCONE' nn6000v2/packages/fullconenat-nft/Makefile
+          grep -qx 'CONFIG_NFT_FULLCONE=m' nn6000v2/packages/fullconenat-nft/Makefile
+          NETWORK=nn6000v2/patches/992_network_config.sh
+          grep -q 'WIFI_5G_CHANNEL=157' "$NETWORK"
+          grep -q 'WIFI_2G_CHANNEL=auto' "$NETWORK"
+          grep -q 'WIFI_5G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_2G_TXPOWER=18' "$NETWORK"
+          grep -q 'WIFI_5G_SSID="500/5"' "$NETWORK"
+          grep -q 'WIFI_5G_KEY="88888888"' "$NETWORK"
+          grep -q "country='US'" "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' nn6000v2/patches/991_custom_settings
+          grep -q 'configure_default_services' nn6000v2/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" nn6000v2/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' nn6000v2/patches/991_custom_settings
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x nn6000v2/scripts/*.sh
+          bash ./nn6000v2/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
+          test -s firmware/standard-packages.tar.gz
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nn6000v2-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## Link NN6000V2 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
+ "$CONFIG"
             exit 1
           fi
           for item in \
