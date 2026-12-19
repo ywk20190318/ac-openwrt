@@ -401,11 +401,11 @@ verify_core_firmware_packages() {
             fi
             echo "Qualcomm NSS feature/dependency state after defconfig:" >&2
             for key in CONFIG_TARGET_qualcommax CONFIG_TARGET_qualcommax_ipq60xx CONFIG_BONDING CONFIG_NSS_DRV_CRYPTO_ENABLE CONFIG_NSS_DRV_IPV6_ENABLE CONFIG_NSS_DRV_PPPOE_ENABLE CONFIG_NSS_DRV_VIRT_IF_ENABLE CONFIG_PACKAGE_kmod-bonding CONFIG_PACKAGE_kmod-qca-nss-drv CONFIG_PACKAGE_kmod-qca-nss-ecm CONFIG_PACKAGE_kmod-qca-nss-dp CONFIG_PACKAGE_kmod-qca-nss-crypto CONFIG_PACKAGE_kmod-qca-ssdk CONFIG_PACKAGE_kmod-nf-conntrack CONFIG_PACKAGE_kmod-pppoe CONFIG_PACKAGE_ethtool; do
-                grep -E "^\${key}=" "$config_path" >&2 || true
-                grep -E "^# \${key} is not set$" "$config_path" >&2 || true
+                grep -E "^${key}=" "$config_path" >&2 || true
+                grep -E "^# ${key} is not set$" "$config_path" >&2 || true
             done
             if [[ -s tmp/.packageinfo ]]; then
-                awk -v wanted="Package: ${package}" 'BEGIN { RS = "" } index($0, wanted "\n") == 1 { print }' tmp/.packageinfo >&2
+                grep -F -A 30 -m 1 "Package: ${package}" tmp/.packageinfo >&2 || true
             fi
             return 1
         }
