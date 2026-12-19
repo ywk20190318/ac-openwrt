@@ -236,7 +236,7 @@ verify_virtual_interface_packages() {
     }
 
     for package in \
-        kmod-dummy kmod-gre kmod-gre6 \
+        kmod-dummy kmod-gre6 \
         kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr; do
         if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
             echo "Forbidden virtual-interface package is selected: ${package}" >&2
@@ -251,7 +251,7 @@ verify_virtual_interface_packages() {
         return 1
     fi
 
-    echo "Dummy, GRE and NSS EoGRE packages are excluded; Docker selection is controlled by the build variant."
+    echo "Dummy, GRE6 and NSS GRE/EoGRE manager packages are excluded; generic kmod-gre is retained when selected by NSS dependencies."
 }
 
 verify_docker_kernel_config() {
@@ -744,7 +744,7 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
         echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
         exit 1
     fi
@@ -1246,7 +1246,7 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
         echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
         exit 1
     fi
@@ -1760,7 +1760,7 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(kmod-dummy|kmod-gre|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
+    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr)[[:space:]]' "$manifest"; then
         echo "Forbidden Dummy/GRE package found in image manifest: $manifest" >&2
         exit 1
     fi
