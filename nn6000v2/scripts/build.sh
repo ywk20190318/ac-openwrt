@@ -311,10 +311,12 @@ verify_virtual_interface_kernel_config() {
         return 1
     fi
 
-    # Do not fail the compile merely because generic kernel support is present.
-    # The final image keeps NSS virtual-interface support and uses a late-boot
-    # cleanup service to remove only the unwanted dummy0/erspan0 netdevices.
-    if grep -Eq '^CONFIG_(DUMMY|NET_IPGRE|NET_IPGRE_DEMUX|IPV6_GRE)=(y|m)}
+    # Keep NSS virtual-interface support enabled. Generic kernel support is
+    # not itself a build failure; only dummy0/erspan0 runtime devices are cleaned
+    # by the late-boot service installed into the final image.
+    echo "Kernel virtual-interface support retained; runtime device cleanup is deferred to late boot."
+}
+
 
 enforce_builtin_nss_ecm_selection() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
