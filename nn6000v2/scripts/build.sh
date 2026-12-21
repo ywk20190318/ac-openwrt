@@ -708,7 +708,7 @@ verify_native_fullcone
 make target/linux/prepare
 # target/linux/prepare only unpacks and patches the kernel source; it does not
 # generate the resolved kernel .config. Run the target's oldconfig rule first.
-make target/linux/oldconfig
+make -j1 V=s target/linux/oldconfig
 verify_core_kernel_filesystems
 verify_docker_kernel_config
 verify_virtual_interface_kernel_config
