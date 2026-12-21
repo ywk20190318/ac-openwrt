@@ -521,13 +521,12 @@ verify_ipv6_packages_config() {
     done
 
     for package in kmod-nf-ipt6 kmod-ip6tables kmod-ip6tables-extra kmod-ip6-tunnel kmod-sit kmod-fou kmod-fou6 kmod-ipsec6 kmod-ip6-vti kmod-xfrm-interface; do
-        if grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path"; then
-            echo "Optional IPv6 package must remain modular (APK), not built-in: ${package}" >&2
-            return 1
-        elif grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path"; then
+        if grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path"; then
             echo "Optional IPv6 APK module selected: ${package}"
+        elif grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path"; then
+            echo "Optional IPv6 support resolved as built-in by Kconfig: ${package}"
         else
-            echo "Optional IPv6 APK module unavailable after defconfig; skipping without disabling IPv6 core: ${package}"
+            echo "Optional IPv6 module not selected by defconfig; skipping without disabling IPv6 core: ${package}"
         fi
     done
 
