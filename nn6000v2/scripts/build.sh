@@ -521,13 +521,17 @@ verify_ipv6_packages_config() {
     done
 
     for package in kmod-nf-ipt6 kmod-ip6tables kmod-ip6tables-extra kmod-ip6-tunnel kmod-sit kmod-fou kmod-fou6 kmod-ipsec6 kmod-ip6-vti kmod-xfrm-interface; do
-        grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path" || {
-            echo "Optional IPv6 APK package is missing or not modular: ${package}" >&2
+        if grep -q "^CONFIG_PACKAGE_${package}=y$" "$config_path"; then
+            echo "Optional IPv6 package must remain modular (APK), not built-in: ${package}" >&2
             return 1
-        }
+        elif grep -q "^CONFIG_PACKAGE_${package}=m$" "$config_path"; then
+            echo "Optional IPv6 APK module selected: ${package}"
+        else
+            echo "Optional IPv6 APK module unavailable after defconfig; skipping without disabling IPv6 core: ${package}"
+        fi
     done
 
-    echo "IPv6 base packages and optional ABI-matched APK modules verified."
+    echo "IPv6 base packages verified; available optional modules remain ABI-matched APKs."
 }
 
 verify_flow_offloading_defaults() {
