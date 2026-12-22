@@ -636,15 +636,23 @@ fix_netfilter_kmod_clash() {
 
 restore_native_fullcone_package() {
     local source_makefile="$BASE_PATH/packages/fullconenat-nft/Makefile"
+    local source_patch_dir="$BASE_PATH/packages/fullconenat-nft/patches"
     local target_dir="$BASE_PATH/../$BUILD_DIR/package/network/utils/fullconenat-nft"
 
     if [ ! -s "$source_makefile" ]; then
         echo "Missing restored upstream nft-fullcone package definition: $source_makefile" >&2
         return 1
     fi
+    if [ ! -s "$source_patch_dir/100-kernel-6.12-nft-validate-signature.patch" ]; then
+        echo "Missing Linux 6.12+ nftables validate callback compatibility patch." >&2
+        return 1
+    fi
 
     mkdir -p "$target_dir"
     cp -f "$source_makefile" "$target_dir/Makefile"
+    rm -rf "$target_dir/patches"
+    mkdir -p "$target_dir/patches"
+    cp -f "$source_patch_dir/"*.patch "$target_dir/patches/"
     grep -qx '  DEPENDS:=+kmod-nft-nat' "$target_dir/Makefile" || {
         echo "Unexpected nft-fullcone dependency definition; refusing to continue." >&2
         return 1
@@ -657,7 +665,11 @@ restore_native_fullcone_package() {
         echo "nft-fullcone package is missing CONFIG_NFT_FULLCONE=m for non-empty APK packaging." >&2
         return 1
     }
-    echo "Restored upstream nft-fullcone package definition (+kmod-nft-nat) and out-of-tree Kconfig marker."
+    grep -q 'nft_fullcone_validate' "$target_dir/patches/100-kernel-6.12-nft-validate-signature.patch" || {
+        echo "Linux nftables validate callback compatibility patch is malformed." >&2
+        return 1
+    }
+    echo "Restored native nft-fullcone package with Linux 6.12+ validate callback compatibility patch."
 }
 
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
