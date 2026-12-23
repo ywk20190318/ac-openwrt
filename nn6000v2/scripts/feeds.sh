@@ -48,6 +48,30 @@ install_feeds() {
     # plugin into the build tree or expose unused Kconfig entries.
     ./scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile
 
+    # The third-party QuickFile Makefile still uses the pre-migration Rust
+    # helper path (feeds/packages/lang/rust/rust-package.mk). Current
+    # ImmortalWrt/OpenWrt exposes the same helper as include/rust-package.mk.
+    # Rewrite only this stale include; keep the Rust host toolchain and
+    # QuickFile package enabled in the standard firmware.
+    local quickfile_makefile="$BUILD_DIR/feeds/openwrt_packages/luci-app-quickfile/quickfile/Makefile"
+    if [[ ! -s "$quickfile_makefile" ]]; then
+        echo "QuickFile package Makefile missing from openwrt_packages feed." >&2
+        return 1
+    fi
+    if [[ ! -s "$BUILD_DIR/include/rust-package.mk" ]]; then
+        echo "Current upstream Rust package helper is missing: include/rust-package.mk" >&2
+        return 1
+    fi
+    if grep -Fq '$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk' "$quickfile_makefile"; then
+        sed -i 's@$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk@$(INCLUDE_DIR)/rust-package.mk@' "$quickfile_makefile"
+        echo "Updated QuickFile to use the current upstream Rust package helper."
+    elif grep -Fq '$(INCLUDE_DIR)/rust-package.mk' "$quickfile_makefile"; then
+        echo "QuickFile already uses the current upstream Rust package helper."
+    else
+        echo "Unrecognized QuickFile Rust helper include; refusing to patch blindly." >&2
+        return 1
+    fi
+
     # Install the official upstream feeds; the third-party feed is deliberately
     # limited to QuickFile so unrelated plugins are not pulled into this build.
     for dir in "$BUILD_DIR"/feeds/*; do
