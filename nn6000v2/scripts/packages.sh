@@ -12,6 +12,26 @@ update_golang() {
     fi
 }
 
+ 
+# ImmortalWrt's packages feed no longer carries the Rust toolchain helper
+# required by QuickFile. Replace only feeds/packages/lang/rust with the
+# maintained compatible Rust feed before feeds index/install.
+update_rust() {
+    local rust_dir="$BUILD_DIR/feeds/packages/lang/rust"
+    rm -rf "$rust_dir"
+    if ! git clone --depth 1 -b "$RUST_BRANCH" "$RUST_REPO" "$rust_dir"; then
+        echo "错误：克隆 Rust 仓库 $RUST_REPO 分支 $RUST_BRANCH 失败" >&2
+        exit 1
+    fi
+    for required in Makefile rust-package.mk rust-host-build.mk rust-values.mk; do
+        if [[ ! -s "$rust_dir/$required" ]]; then
+            echo "错误：Rust feed 缺少必要文件 $required" >&2
+            exit 1
+        fi
+    done
+    echo "✓ Rust feed 更新完成，QuickFile 所需 rust-package.mk 已就位"
+}
+
 remove_attendedsysupgrade() {
     find "$BUILD_DIR/feeds/luci/collections" -name "Makefile" -print0 |
     while IFS= read -r -d '' makefile; do
