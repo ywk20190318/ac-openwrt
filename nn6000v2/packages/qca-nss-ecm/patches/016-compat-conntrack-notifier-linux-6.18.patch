@@ -1,6 +1,6 @@
 --- a/ecm_conntrack_notifier.c
 +++ b/ecm_conntrack_notifier.c
-@@ -298,15 +298,15 @@
+@@ -301,11 +301,11 @@
 -#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
 +#if defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
  static int ecm_conntrack_event(struct notifier_block *this, unsigned long events, void *ptr)
@@ -13,15 +13,7 @@
  struct nf_ct_event *item = (struct nf_ct_event *)ptr;
  #endif
  struct nf_conn *ct = item->ct;
-@@ -348,7 +348,7 @@
--#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
-+#if defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
- /*
-  * struct notifier_block ecm_conntrack_notifier
-  * Netfilter conntrack event system to monitor connection tracking changes
---- a/ecm_conntrack_notifier.c
-+++ b/ecm_conntrack_notifier.c
-@@ -348,7 +348,7 @@
+@@ -351,7 +351,7 @@
 -#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
 +#if defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
  /*
