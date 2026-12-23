@@ -22,6 +22,8 @@ fi
 FEEDS_CONF="feeds.conf.default"
 GOLANG_REPO="https://github.com/sbwml/packages_lang_golang"
 GOLANG_BRANCH="27.x"
+RUST_REPO="https://github.com/sbwml/packages_lang_rust"
+RUST_BRANCH="main"
 THEME_SET="bootstrap"
 LAN_ADDR="10.0.0.1"
 
@@ -42,6 +44,7 @@ main() {
     clone_diskman
     fix_miniupnpd_patches
     update_golang
+    update_rust
     install_feeds
     restore_libffi
     remove_tweaked_packages
