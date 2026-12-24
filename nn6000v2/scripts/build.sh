@@ -634,6 +634,31 @@ fix_netfilter_kmod_clash() {
     echo "Netfilter kmod clash workaround applied successfully"
 }
 
+install_qca_nss_ecm_compat_patch() {
+    local source_patch="$BASE_PATH/packages/qca-nss-ecm/patches/016-compat-conntrack-notifier-linux-6.18.patch"
+    local target_dir="$BASE_PATH/../$BUILD_DIR/package/qca-nss/qca-nss-ecm"
+    local target_patch_dir="$target_dir/patches"
+
+    [[ -s "$source_patch" && -s "$target_dir/Makefile" ]] || {
+        echo "Missing local ECM compatibility patch or upstream qca-nss-ecm package." >&2
+        return 1
+    }
+
+    mkdir -p "$target_patch_dir"
+    cp -f "$source_patch" "$target_patch_dir/016-compat-conntrack-notifier-linux-6.18.patch"
+
+    grep -q 'nf_conntrack_unregister_notifier(&init_net, &ecm_conntrack_notifier)' "$target_patch_dir/016-compat-conntrack-notifier-linux-6.18.patch" || {
+        echo "Linux 6.18 ECM notifier unregister compatibility patch is incomplete." >&2
+        return 1
+    }
+    grep -q 'struct notifier_block ecm_conntrack_notifier' "$target_patch_dir/016-compat-conntrack-notifier-linux-6.18.patch" || {
+        echo "Linux 6.18 ECM notifier_block conversion is missing." >&2
+        return 1
+    }
+
+    echo "Installed local qca-nss-ecm Linux 6.18 notifier patch into the upstream package patch series."
+}
+
 restore_native_fullcone_package() {
     local source_makefile="$BASE_PATH/packages/fullconenat-nft/Makefile"
     local source_patch_dir="$BASE_PATH/packages/fullconenat-nft/patches"
@@ -674,6 +699,7 @@ restore_native_fullcone_package() {
 
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
 
+install_qca_nss_ecm_compat_patch
 restore_native_fullcone_package
 remove_virtual_network_device_defaults
 install_virtual_device_cleanup_service
