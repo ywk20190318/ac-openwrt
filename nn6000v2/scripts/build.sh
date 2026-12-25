@@ -335,6 +335,7 @@ enforce_builtin_nss_ecm_selection() {
         CONFIG_PACKAGE_kmod-qca-nss-drv \
         CONFIG_NSS_DRV_CRYPTO_ENABLE \
         CONFIG_NSS_DRV_IPV6_ENABLE \
+        CONFIG_NSS_DRV_PPPOE_ENABLE \
         CONFIG_NSS_DRV_VIRT_IF_ENABLE; do
         grep -qx "${dependency}=y" "$config_path" || {
             echo "Cannot embed NSS ECM: required dependency is not built in: ${dependency}" >&2
@@ -829,7 +830,7 @@ done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 # NSS and PPPoE datapath components must be present in the final image.
 while IFS= read -r manifest; do
     for pkg in kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-qca-ssdk \
-        kmod-qca-nss-crypto kmod-qca-nss-drv-pppoe \
+        kmod-qca-nss-crypto \
         ppp ppp-mod-pppoe kmod-ppp kmod-pppox kmod-pppoe; do
         grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
             echo "Required NSS/PPPoE package is missing from image manifest: $pkg ($manifest)" >&2
