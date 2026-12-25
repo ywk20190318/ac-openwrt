@@ -81,13 +81,26 @@ jobs:
           echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
 
       - name: Clone upstream source
+        id: upstream
         run: |
           set -euo pipefail
           git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
-          git -C "$BUILD_DIR" rev-parse HEAD | tee upstream_commit.txt
+          UPSTREAM_COMMIT="$(git -C "$BUILD_DIR" rev-parse HEAD)"
+          echo "$UPSTREAM_COMMIT" | tee upstream_commit.txt
+          echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
           if [ -f "$BUILD_DIR/scripts/projectsmirrors.json" ]; then
             sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$BUILD_DIR/scripts/projectsmirrors.json"
           fi
+
+      - name: Restore OpenWrt download and compiler caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            action_build-standard/.ccache
+            action_build-standard/dl
+          key: nn6000v2-${{ runner.os }}-${{ hashFiles('nn6000v2/configs/link_nn6000v2_immwrt.config') }}-${{ steps.upstream.outputs.commit }}
+          restore-keys: |
+            nn6000v2-${{ runner.os }}-${{ hashFiles('nn6000v2/configs/link_nn6000v2_immwrt.config') }}-
 
       - name: Static validation
         run: |
@@ -104,6 +117,7 @@ jobs:
             'CONFIG_PACKAGE_ethtool=y' \
             'CONFIG_NSS_DRV_CRYPTO_ENABLE=y' \
             'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
+            'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
             'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
             'CONFIG_PACKAGE_luci-app-openclash=y' \
             'CONFIG_PACKAGE_luci-app-diskman=y' \
