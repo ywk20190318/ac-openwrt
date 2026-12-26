@@ -43,7 +43,7 @@
 
 **基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
 
-**当前交付只以标准版为准。** 标准版通过全部兼容性检查并完整编译成功后，立即发布固件和独立 APK 软件包。Docker 版本轮暂停，不参与标准版发布门槛，也不自动重试；后续单独完善。
+**标准版与 Docker 版分开构建、分开发布。** 标准版仍是默认正式基准，不包含 Docker；Docker 版使用独立 overlay，额外集成 Docker、dockerd、containerd、runc 和 Dockerman 管理面板，不影响标准版依赖与发布。Docker 版当前作为实验构建，设备资源占用和容器运行需另行实测。
 
 Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统库和内核 ABI；当前尚未完成兼容性验证。
 
@@ -76,10 +76,12 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ## 3. 构建方式
 
-- 自动构建和每 8 小时失败重试已暂停；GitHub Actions 仅保留 `workflow_dispatch` 手动触发，推送代码和定时任务不会自动编译。
-- 手动构建仍以标准版为唯一发布基准，执行静态检查、`make defconfig`、内核 prepare、指定包 prepare 和完整标准版编译。
-- 不启动 Docker 版编译；Docker 版本继续暂停。
-- 每次只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
+- 自动构建和每 8 小时失败重试均已暂停；日常代码推送不会触发固件编译，两个工作流均保留手动触发入口。
+- 标准版工作流：`.github/workflows/release.yml`，独立构建标准 ImmortalWrt 固件及完整 APK 归档。
+- Docker 版工作流：`.github/workflows/docker.yml`，独立叠加 `nn6000v2/configs/docker.config`，构建 Docker、dockerd、containerd、runc、Dockerman 管理面板及其内核依赖；失败不影响标准版。
+- 两个版本均执行静态检查、`make defconfig`、内核 prepare、指定包 prepare、完整编译、manifest 检查和 APK 归档。
+- 只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
+- 新产物沿用上游 ImmortalWrt 文件名，并在扩展名前附加生成日期（`YYYYMMDD`）；APK 归档命名为 `immortalwrt-qualcommax-ipq60xx-YYYYMMDD-packages.tar.gz`。
 
 ### 标准版软件包与依赖审计（2026-12-26）
 
@@ -119,7 +121,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 | 组网/VPN 服务 | Tailscale、ZeroTier |
 | 其他网络/管理插件 | Lucky、OpenAppFilter（OAF） |
 | 第三方工具/商店 | GHBoost、QuickStart、iStoreOS 商店及相关 taskd 组件 |
-| 容器 | Docker、dockerd、Dockerman 及 Docker 依赖 |
+| 容器（标准版） | Docker、dockerd、Dockerman 及 Docker 依赖；仅 Docker 版例外 |
 
 OpenClash、磁盘管理、QuickFile、KMS 按要求默认安装；SQM、UPnP、PBR、WireGuard 等按需独立安装。
 
