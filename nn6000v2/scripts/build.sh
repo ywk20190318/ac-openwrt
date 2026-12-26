@@ -872,7 +872,6 @@ echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"
     fi
     echo "Unrequested bonding/LAG package is excluded."
 }
-
 verify_no_optional_plugins() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local pkg
