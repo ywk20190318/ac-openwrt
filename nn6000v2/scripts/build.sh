@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Docker variant permits ttyd because luci-app-dockerman depends on it.
 
 set -e
 
