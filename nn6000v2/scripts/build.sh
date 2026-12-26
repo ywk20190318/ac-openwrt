@@ -780,6 +780,37 @@ make package/libs/libnftnl/prepare
 make package/network/utils/nftables/prepare
 make package/network/config/firewall4/prepare
 
+if [[ "$Build_Variant" == "docker" ]]; then
+    # Prepare Docker's full runtime/UI dependency chain before the long world build.
+    for package_target in \
+        package/feeds/packages/docker \
+        package/feeds/packages/dockerd \
+        package/feeds/packages/containerd \
+        package/feeds/packages/runc \
+        package/feeds/packages/docker-compose \
+        package/feeds/packages/ttyd \
+        package/feeds/packages/tini \
+        package/feeds/packages/btrfs-progs \
+        package/feeds/packages/libseccomp \
+        package/feeds/luci/luci-app-dockerman \
+        package/utils/ucode \
+        package/network/utils/iptables \
+        package/system/procd; do
+        if [[ ! -s "$package_target/Makefile" ]]; then
+            echo "Docker dependency Makefile missing before prepare: $package_target" >&2
+            exit 1
+        fi
+        make "$package_target/prepare"
+    done
+
+    PROCD_EARLY=$(find "$BASE_PATH/../$BUILD_DIR/build_dir" -type f -path '*/procd-*/initd/early.c' -print -quit)
+    if [[ -z "$PROCD_EARLY" ]] || ! grep -Fq 'mount("cgroup2", "/sys/fs/cgroup"' "$PROCD_EARLY"; then
+        echo "Upstream procd does not provide the expected cgroup2 mount; Docker cgroup setup is not verified." >&2
+        exit 1
+    fi
+    echo "Verified procd mounts cgroup2 at /sys/fs/cgroup; legacy cgroupfs-mount package is not required."
+fi
+
 # Prepare every user-requested built-in app and optional APK package before
 # allowing the full image build to start. These are the actual selected feed
 # paths for the pinned ImmortalWrt feed layout.
