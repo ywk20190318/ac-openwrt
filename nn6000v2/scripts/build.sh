@@ -267,7 +267,7 @@ verify_docker_kernel_config() {
     for option in CGROUPS CGROUP_DEVICE CGROUP_FREEZER CGROUP_PIDS MEMCG \
         NAMESPACES NET_NS PID_NS UTS_NS IPC_NS USER_NS SECCOMP SECCOMP_FILTER \
         NET_CLS_CGROUP CGROUP_NET_PRIO \
-        FHANDLE OVERLAY_FS; do
+        FHANDLE OVERLAY_FS IP6_NF_IPTABLES IP6_NF_NAT; do
         grep -q "^CONFIG_${option}=y$" "$kernel_config" || {
             echo "Docker kernel feature is not enabled: CONFIG_${option}" >&2
             return 1
@@ -440,8 +440,8 @@ verify_no_docker_and_modular_packages() {
     else
         for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
             luci-app-dockerman ca-certificates btrfs-progs libseccomp tini firewall4 \
-            iptables-nft iptables-mod-extra \
-            kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
+            iptables-nft ip6tables-nft iptables-mod-extra \
+            kmod-ip6tables kmod-ipt-nat6 kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
             kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
                 echo "Docker dependency or Dockerman UI missing after defconfig: ${pkg}" >&2
@@ -456,7 +456,7 @@ verify_no_docker_and_modular_packages() {
             echo "Docker macvlan must be disabled to prevent kmod-dummy/dummy0." >&2
             return 1
         fi
-        if grep -Eq '^CONFIG_PACKAGE_(iptables-zz-legacy|xtables-legacy)=(y|m)$' "$config_path"; then
+        if grep -Eq '^CONFIG_PACKAGE_(iptables-zz-legacy|xtables-legacy|ip6tables-zz-legacy)=(y|m)$' "$config_path"; then
             echo "Docker must use iptables-nft with firewall4; legacy iptables is forbidden." >&2
             return 1
         fi
@@ -864,8 +864,8 @@ while IFS= read -r manifest; do
     if [[ "$Build_Variant" == "docker" ]]; then
         for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
             luci-app-dockerman ca-certificates btrfs-progs libseccomp tini firewall4 \
-            iptables-nft iptables-mod-extra \
-            kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
+            iptables-nft ip6tables-nft iptables-mod-extra \
+            kmod-ip6tables kmod-ipt-nat6 kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
             kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
                 echo "Docker firmware manifest is missing required dependency $pkg: $manifest" >&2
@@ -876,7 +876,7 @@ while IFS= read -r manifest; do
             echo "Forbidden kmod-dummy found in Docker firmware manifest: $manifest" >&2
             exit 1
         fi
-        if grep -Eiq '^(iptables-zz-legacy|xtables-legacy)[[:space:]]' "$manifest"; then
+        if grep -Eiq '^(iptables-zz-legacy|xtables-legacy|ip6tables-zz-legacy)[[:space:]]' "$manifest"; then
             echo "Legacy iptables package conflicts with the firewall4/nftables design: $manifest" >&2
             exit 1
         fi
