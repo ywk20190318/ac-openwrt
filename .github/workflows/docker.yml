@@ -2,6 +2,11 @@ name: NN6000V2 Docker Firmware (docker branch)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - docker
+    paths:
+      - 'nn6000v2/scripts/build.sh'
 
 permissions:
   contents: write
