@@ -84,6 +84,14 @@ jobs:
             'CONFIG_PACKAGE_luci-app-dockerman=y' \
             'CONFIG_PACKAGE_iptables-nft=y' \
             'CONFIG_PACKAGE_ip6tables-nft=y' \
+            'CONFIG_PACKAGE_xtables-nft=y' \
+            'CONFIG_PACKAGE_kmod-nft-compat=y' \
+            'CONFIG_PACKAGE_kmod-ipt-core=y' \
+            'CONFIG_PACKAGE_libnftnl=y' \
+            'CONFIG_PACKAGE_libiptext=y' \
+            'CONFIG_PACKAGE_libiptext6=y' \
+            'CONFIG_PACKAGE_libiptext-nft=y' \
+            'CONFIG_PACKAGE_libxtables=y' \
             'CONFIG_PACKAGE_kmod-ip6tables=y' \
             'CONFIG_PACKAGE_kmod-ipt-nat6=y' \
             'CONFIG_PACKAGE_iptables-mod-extra=y' \
@@ -122,7 +130,7 @@ jobs:
             'CONFIG_KERNEL_OVERLAY_FS=y'; do
             grep -qx "$item" "$DOCKER" || { echo "Missing Docker configuration: $item" >&2; exit 1; }
           done
-          if grep -Eq '^CONFIG_PACKAGE_kmod-dummy=(y|m)$|^CONFIG_PACKAGE_luci-lib-docker=y$|^CONFIG_PACKAGE_cgroupfs-mount=y$' "$DOCKER"; then
+          if grep -Eq '^CONFIG_PACKAGE_(kmod-dummy|luci-lib-docker|cgroupfs-mount)=(y|m)$' "$DOCKER"; then
             echo "Docker overlay contains a forbidden or obsolete package selection." >&2
             exit 1
           fi
