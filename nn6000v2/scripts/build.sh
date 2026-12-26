@@ -849,7 +849,7 @@ while IFS= read -r manifest; do
     done
 done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
-# Preserve both variants in one release; prefix names to avoid collisions.
+# Keep upstream ImmortalWrt filenames and append the build date before the extension.
 FIRMWARE_DIR="$BASE_PATH/../firmware"
 mkdir -p "$FIRMWARE_DIR"
 find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec sh -c '
@@ -862,7 +862,7 @@ find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi
             *)
                 ext="${base##*.}"
                 stem="${base%.*}"
-                if [[ "$stem" == "$base" ]]; then
+                if [ "$stem" = "$base" ]; then
                     dated="$base-$build_date"
                 else
                     dated="$stem-$build_date.$ext"
