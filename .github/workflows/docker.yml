@@ -1,4 +1,4 @@
-name: NN6000V2 Docker Firmware
+name: NN6000V2 Docker Firmware (docker branch)
 
 on:
   workflow_dispatch:
@@ -78,16 +78,26 @@ jobs:
             'CONFIG_PACKAGE_dockerd=y' \
             'CONFIG_PACKAGE_containerd=y' \
             'CONFIG_PACKAGE_runc=y' \
-            'CONFIG_PACKAGE_cgroupfs-mount=y' \
+            'CONFIG_PACKAGE_docker-compose=y' \
+            'CONFIG_PACKAGE_ttyd=y' \
+            'CONFIG_PACKAGE_ucode-mod-socket=y' \
+            'CONFIG_PACKAGE_luci-app-dockerman=y' \
+            'CONFIG_PACKAGE_iptables-nft=y' \
+            'CONFIG_PACKAGE_iptables-mod-extra=y' \
             'CONFIG_PACKAGE_kmod-br-netfilter=y' \
             'CONFIG_PACKAGE_kmod-veth=y' \
             'CONFIG_PACKAGE_kmod-ipt-conntrack=y' \
             'CONFIG_PACKAGE_kmod-ipt-extra=y' \
             'CONFIG_PACKAGE_kmod-ipt-nat=y' \
+            'CONFIG_PACKAGE_kmod-ipt-physdev=y' \
+            'CONFIG_PACKAGE_kmod-nf-ipvs=y' \
             'CONFIG_PACKAGE_kmod-ipt-ipopt=y' \
-            'CONFIG_PACKAGE_iptables-nft=y' \
-            'CONFIG_PACKAGE_luci-app-dockerman=y' \
-            'CONFIG_PACKAGE_luci-lib-docker=y' \
+            'CONFIG_DOCKER_CGROUP_OPTIONS=y' \
+            'CONFIG_DOCKER_NET_MACVLAN=n' \
+            'CONFIG_DOCKER_NET_OVERLAY=n' \
+            'CONFIG_DOCKER_STO_EXT4=y' \
+            'CONFIG_DOCKER_STO_BTRFS=n' \
+            'CONFIG_DOCKER_STO_DEVMAPPER=n' \
             'CONFIG_KERNEL_CGROUPS=y' \
             'CONFIG_KERNEL_CGROUP_DEVICE=y' \
             'CONFIG_KERNEL_CGROUP_FREEZER=y' \
@@ -107,6 +117,10 @@ jobs:
             'CONFIG_KERNEL_OVERLAY_FS=y'; do
             grep -qx "$item" "$DOCKER" || { echo "Missing Docker configuration: $item" >&2; exit 1; }
           done
+          if grep -Eq '^CONFIG_PACKAGE_kmod-dummy=(y|m)$|^CONFIG_PACKAGE_luci-lib-docker=y$|^CONFIG_PACKAGE_cgroupfs-mount=y$' "$DOCKER"; then
+            echo "Docker overlay contains a forbidden or obsolete package selection." >&2
+            exit 1
+          fi
           for item in \
             'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
             'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
@@ -118,7 +132,10 @@ jobs:
             grep -qx "$item" "$BASE" || { echo "Missing base firmware configuration: $item" >&2; exit 1; }
           done
           grep -q '^verify_docker_kernel_config()' nn6000v2/scripts/build.sh
-          grep -q 'Docker firmware manifest is missing' nn6000v2/scripts/build.sh
+          grep -q 'Docker firmware manifest is missing required dependency' nn6000v2/scripts/build.sh
+          grep -q 'Docker macvlan selected forbidden kmod-dummy' nn6000v2/scripts/build.sh
+          grep -q 'CONFIG_DOCKER_NET_MACVLAN=n' nn6000v2/configs/docker.config
+          ! grep -q 'cgroupfs-mount\|luci-lib-docker' nn6000v2/configs/docker.config nn6000v2/scripts/build.sh
           git diff --check
 
       - name: Build Docker and Dockerman firmware
