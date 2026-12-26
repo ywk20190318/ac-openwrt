@@ -456,6 +456,10 @@ verify_no_docker_and_modular_packages() {
             echo "Docker macvlan must be disabled to prevent kmod-dummy/dummy0." >&2
             return 1
         fi
+        if grep -Eq '^CONFIG_PACKAGE_(iptables-zz-legacy|xtables-legacy)=(y|m)$' "$config_path"; then
+            echo "Docker must use iptables-nft with firewall4; legacy iptables is forbidden." >&2
+            return 1
+        fi
     fi
 
     for pkg in \
@@ -870,6 +874,10 @@ while IFS= read -r manifest; do
         done
         if grep -Eiq '^kmod-dummy[[:space:]]' "$manifest"; then
             echo "Forbidden kmod-dummy found in Docker firmware manifest: $manifest" >&2
+            exit 1
+        fi
+        if grep -Eiq '^(iptables-zz-legacy|xtables-legacy)[[:space:]]' "$manifest"; then
+            echo "Legacy iptables package conflicts with the firewall4/nftables design: $manifest" >&2
             exit 1
         fi
     fi
