@@ -267,13 +267,13 @@ verify_docker_kernel_config() {
     for option in CGROUPS CGROUP_DEVICE CGROUP_FREEZER CGROUP_PIDS MEMCG \
         NAMESPACES NET_NS PID_NS UTS_NS IPC_NS USER_NS SECCOMP SECCOMP_FILTER \
         NET_CLS_CGROUP CGROUP_NET_PRIO \
-        FHANDLE OVERLAY_FS IP6_NF_IPTABLES IP6_NF_NAT; do
+        FHANDLE OVERLAY_FS; do
         grep -q "^CONFIG_${option}=y$" "$kernel_config" || {
             echo "Docker kernel feature is not enabled: CONFIG_${option}" >&2
             return 1
         }
     done
-    for option in BRIDGE_NETFILTER VETH IP_VS IP_NF_NAT NETFILTER_XT_MATCH_PHYSDEV; do
+    for option in BRIDGE_NETFILTER VETH IP_VS IP_NF_NAT IP6_NF_IPTABLES IP6_NF_NAT NETFILTER_XT_MATCH_PHYSDEV; do
         grep -Eq "^CONFIG_${option}=(y|m)$" "$kernel_config" || {
             echo "Docker bridge/NAT kernel module is not enabled: CONFIG_${option}" >&2
             return 1
@@ -727,6 +727,54 @@ restore_native_fullcone_package() {
 }
 
 "$BASE_PATH/scripts/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_DIR" "$COMMIT_HASH"
+
+if [[ "$Build_Variant" == "docker" ]]; then
+    DOCKERMAN_MK="$BASE_PATH/../$BUILD_DIR/package/feeds/luci/luci-app-dockerman/Makefile"
+    DOCKERD_MK="$BASE_PATH/../$BUILD_DIR/package/feeds/packages/dockerd/Makefile"
+    CONTAINERD_MK="$BASE_PATH/../$BUILD_DIR/package/feeds/packages/containerd/Makefile"
+    RUNC_MK="$BASE_PATH/../$BUILD_DIR/package/feeds/packages/runc/Makefile"
+    DOCKER_COMPOSE_MK="$BASE_PATH/../$BUILD_DIR/package/feeds/packages/docker-compose/Makefile"
+
+    for makefile in "$DOCKERMAN_MK" "$DOCKERD_MK" "$CONTAINERD_MK" "$RUNC_MK" "$DOCKER_COMPOSE_MK"; do
+        [[ -s "$makefile" ]] || {
+            echo "Missing official Docker package Makefile: $makefile" >&2
+            exit 1
+        }
+    done
+    if [[ -e "$BASE_PATH/../$BUILD_DIR/package/feeds/openwrt_packages/luci-app-dockerman" ]]; then
+        echo "Duplicate third-party Dockerman package was linked; only official ImmortalWrt LuCI feed is allowed." >&2
+        exit 1
+    fi
+    for dep in +docker +dockerd +docker-compose +ttyd +ucode-mod-socket; do
+        grep -Fq "$dep" "$DOCKERMAN_MK" || {
+            echo "Official Dockerman package is missing expected dependency $dep." >&2
+            exit 1
+        }
+    done
+    for dep in +ca-certificates +containerd +iptables +iptables-mod-extra +kmod-ipt-nat +kmod-ipt-physdev +kmod-nf-ipvs +kmod-veth +tini +uci-firewall; do
+        grep -Fq "$dep" "$DOCKERD_MK" || {
+            echo "Docker daemon package is missing expected dependency $dep." >&2
+            exit 1
+        }
+    done
+    grep -Fq '+btrfs-progs' "$CONTAINERD_MK" || {
+        echo "containerd package is missing its btrfs-progs runtime dependency." >&2
+        exit 1
+    }
+    grep -Fq '+runc' "$CONTAINERD_MK" || {
+        echo "containerd package is missing its runc runtime dependency." >&2
+        exit 1
+    }
+    grep -Fq 'KERNEL_SECCOMP_FILTER:libseccomp' "$RUNC_MK" || {
+        echo "runc package is missing its conditional libseccomp dependency." >&2
+        exit 1
+    }
+    grep -Fq '+docker' "$DOCKER_COMPOSE_MK" || {
+        echo "docker-compose package is missing its Docker CLI dependency." >&2
+        exit 1
+    }
+    echo "Official Dockerman, Docker daemon, containerd, runc and Compose dependency metadata verified."
+fi
 
 install_qca_nss_ecm_compat_patch
 restore_native_fullcone_package
