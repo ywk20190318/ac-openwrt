@@ -494,12 +494,18 @@ verify_no_bonding_package() {
 verify_no_optional_plugins() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local pkg
-    for pkg in \
-        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg \
-        luci-app-quickstart luci-app-lucky luci-app-oaf luci-app-adguardhome \
-        luci-app-passwall luci-app-passwall2 luci-app-homeproxy luci-app-v2raya \
-        luci-app-zerotier luci-app-easytier luci-app-tailscale luci-app-smartdns \
-        luci-app-autoreboot luci-theme-argon luci-app-argon-config luci-app-ttyd ttyd; do
+    local -a excluded_plugins=(
+        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg
+        luci-app-quickstart luci-app-lucky luci-app-oaf luci-app-adguardhome
+        luci-app-passwall luci-app-passwall2 luci-app-homeproxy luci-app-v2raya
+        luci-app-zerotier luci-app-easytier luci-app-tailscale luci-app-smartdns
+        luci-app-autoreboot luci-theme-argon luci-app-argon-config luci-app-ttyd
+    )
+    # Dockerman requires the ttyd backend; only the Docker variant may select it.
+    if [[ "$Build_Variant" != "docker" ]]; then
+        excluded_plugins+=(ttyd)
+    fi
+    for pkg in "${excluded_plugins[@]}"; do
         grep -Eq "^CONFIG_PACKAGE_${pkg}=(y|m)$" "$config_path" && { echo "Excluded plugin selected: ${pkg}" >&2; return 1; }
     done
     for spec in \
