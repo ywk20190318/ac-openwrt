@@ -828,7 +828,7 @@ while IFS= read -r manifest; do
     fi
     if [[ "$Build_Variant" == "docker" ]]; then
         for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
-            luci-app-dockerman ca-certificates btrfs-progs libseccomp tini uci-firewall \
+            luci-app-dockerman ca-certificates btrfs-progs libseccomp tini firewall4 \
             iptables-nft iptables-mod-extra \
             kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
             kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
