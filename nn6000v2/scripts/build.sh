@@ -752,7 +752,7 @@ if [[ "$Build_Variant" == "docker" ]]; then
             exit 1
         }
     done
-    for dep in +ca-certificates +containerd +iptables +iptables-mod-extra +kmod-ipt-nat +kmod-ipt-physdev +kmod-nf-ipvs +kmod-veth +tini +uci-firewall; do
+    for dep in +ca-certificates +containerd +iptables +iptables-mod-extra +IPV6:ip6tables +IPV6:kmod-ipt-nat6 +KERNEL_SECCOMP:libseccomp +kmod-ipt-nat +kmod-ipt-physdev +kmod-nf-ipvs +kmod-veth +tini +uci-firewall; do
         grep -Fq "$dep" "$DOCKERD_MK" || {
             echo "Docker daemon package is missing expected dependency $dep." >&2
             exit 1
