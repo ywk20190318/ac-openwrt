@@ -913,7 +913,8 @@ while IFS= read -r manifest; do
     if [[ "$Build_Variant" == "docker" ]]; then
         for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
             luci-app-dockerman ca-certificates btrfs-progs libseccomp tini firewall4 \
-            iptables-nft ip6tables-nft iptables-mod-extra \
+            iptables-nft ip6tables-nft xtables-nft kmod-nft-compat kmod-ipt-core \
+            libnftnl libiptext libiptext6 libiptext-nft libxtables iptables-mod-extra \
             kmod-ip6tables kmod-ipt-nat6 kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
             kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
