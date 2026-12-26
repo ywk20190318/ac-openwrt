@@ -20,8 +20,12 @@ Build_Variant=${3:-standard}
 BUILD_DATE=${BUILD_DATE:-$(date +'%Y%m%d')}
 
 case "$Build_Variant" in
-    standard|docker) ;;
-    *) echo "Error: build variant must be standard or docker." >&2; exit 1 ;;
+    standard) ;;
+    docker)
+        echo "Docker firmware is isolated on the docker branch; switch branches before building." >&2
+        exit 1
+        ;;
+    *) echo "Error: main branch only supports the standard build variant." >&2; exit 1 ;;
 esac
 
 case "$Dev" in
