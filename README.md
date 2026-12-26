@@ -89,7 +89,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 - Docker CLI/daemon、containerd、runc、docker-compose、ttyd、ucode-mod-socket 和 `luci-app-dockerman` 均来自当前 ImmortalWrt feeds；当前 Dockerman Makefile 依赖 Docker、dockerd、docker-compose、ttyd、ucode-mod-socket，不再依赖旧的 `luci-lib-docker`。
 - 当前 ImmortalWrt packages feed 已不提供 `cgroupfs-mount`。上游 procd 在早期启动阶段直接将 cgroup2 挂载到 `/sys/fs/cgroup`，因此不应再把旧的 cgroupfs-mount 当作必需 APK。
-- dockerd 的 `uci-firewall` 依赖由 `firewall4` 提供；Docker 选用 `iptables-nft` 作为 `iptables` provider，与 firewall4/nftables 共存，不选择 legacy iptables。dockerd 需要的 iptables 扩展、NAT、physdev、IPVS、bridge-netfilter、veth 和 conntrack 模块纳入依赖检查。
+- dockerd 的 `uci-firewall` 依赖由 `firewall4` 提供；Docker 选用 `iptables-nft` / `ip6tables-nft` 作为 IPv4/IPv6 provider，与 firewall4/nftables 共存，不选择 legacy iptables。`xtables-nft`、`kmod-nft-compat`、iptables 扩展、IPv4/IPv6 NAT、physdev、IPVS、bridge-netfilter、veth 和 conntrack 模块均纳入依赖检查。
 - **已处理 dummy0 冲突：** 上游 `DOCKER_NET_MACVLAN` 默认开启并选择 `kmod-dummy`。Docker overlay 明确关闭 macvlan、overlay、加密 overlay 和 TFTP 可选后端，保留标准 bridge/veth 网络；构建脚本在 defconfig 后和最终 manifest 中禁止 `kmod-dummy`。
 - Docker 的 dockerd init 会创建独立的 `docker0` bridge 和 Docker firewall zone；不覆盖 LAN bridge。它与 OpenClash、PBR、UPnP、原生 nftables FullCone、SQM、WireGuard 没有已发现的包级冲突；iptables-nft 与 firewall4 共享内核 netfilter 框架，规则交互仍须在实际设备上验证。
 - 第三方 `openwrt_packages` feed 仅安装 QuickFile；即使索引阶段能扫描到同名 Dockerman 包，也不会把该 feed 的 Dockerman 链接进构建树。实际使用官方 ImmortalWrt LuCI feed 的 Dockerman 版本。
