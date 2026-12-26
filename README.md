@@ -120,7 +120,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ### 虚拟网络设备清理
 
-固件构建时排除 `kmod-dummy`、`kmod-gre6`、NSS GRE/EoGRE 管理模块，以及 Docker/Dockerman；通用 `kmod-gre` 不列为禁用项，若被其他功能依赖可以保留。NSS 虚拟接口功能保持启用。首次启动脚本会清理 `/etc/config/network` 中名称为 `dummy0`、`erspan0` 的 device 定义及其绑定的 interface 定义。构建阶段检查相关软件包选择和清理脚本；设备启动后的接口消失情况仍需真机验证。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
+Docker 版保留 Docker/Dockerman，同时排除 `kmod-dummy`、`kmod-gre6` 和 NSS GRE/EoGRE 管理模块；通用 `kmod-gre` 不列为禁用项，NSS 虚拟接口功能保持启用。Docker macvlan 后端关闭，避免引入 `kmod-dummy`；Docker bridge/veth 网络保留。首次启动脚本会清理 `/etc/config/network` 中名称为 `dummy0`、`erspan0` 的 device 定义及其绑定的 interface 定义。构建阶段检查相关软件包选择和清理脚本；设备启动后的接口消失情况仍需真机验证。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
 
 
 ## 4. 已排除的插件与服务
