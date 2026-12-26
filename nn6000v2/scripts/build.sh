@@ -1008,6 +1008,7 @@ echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"
  "$config_path"; then
         echo "Unrequested bonding/LAG package is selected: kmod-bonding" >&2
         echo "Resolved NSS LAG/bonding configuration:" >&2
+        local key
         for key in CONFIG_NSS_DRV_LAG_ENABLE CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr CONFIG_PACKAGE_kmod-bonding CONFIG_BONDING; do
             grep -E "^\${key}=" "$config_path" >&2 || true
             grep -E "^# \${key} is not set$" "$config_path" >&2 || true
