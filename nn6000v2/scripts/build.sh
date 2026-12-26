@@ -98,19 +98,20 @@ remove_virtual_network_device_defaults() {
         return 1
     }
 
-    # The upstream target defaults pull in NSS GRE/EoGRE managers. They
-    # autoload GRE support, which registers erspan0. Remove both defaults
-    # at source, while leaving the normal NSS datapath/bridge stack intact.
-    awk '$1 != "kmod-qca-nss-drv-eogremgr" && $1 != "kmod-qca-nss-drv-gre" { print }' \
+    # The upstream target defaults pull in NSS GRE/EoGRE managers and the
+    # NSS LAG manager. GRE/EoGRE registers erspan0; the LAG manager pulls in
+    # kmod-bonding. Remove these optional defaults while retaining generic
+    # kmod-gre and the normal NSS datapath/bridge stack.
+    awk '$1 != "kmod-qca-nss-drv-eogremgr" && $1 != "kmod-qca-nss-drv-gre" && $1 != "kmod-qca-nss-drv-lag-mgr" { print }' \
         "$target_mk" > "$tmp_file"
     mv "$tmp_file" "$target_mk"
 
-    if grep -Eq '^[[:space:]]*kmod-qca-nss-drv-(eogremgr|gre)([[:space:]\\]|$)' "$target_mk"; then
-        echo "NSS GRE/EoGRE defaults were not removed from qualcommax target." >&2
+    if grep -Eq '^[[:space:]]*kmod-qca-nss-drv-(eogremgr|gre|lag-mgr)([[:space:]\\]|$)' "$target_mk"; then
+        echo "NSS GRE/EoGRE/LAG defaults were not removed from qualcommax target." >&2
         return 1
     fi
 
-    echo "Removed upstream NSS GRE/EoGRE default packages."
+    echo "Removed upstream NSS GRE/EoGRE/LAG manager defaults; generic kmod-gre remains available."
 }
 
 install_virtual_device_cleanup_service() {
@@ -239,7 +240,8 @@ verify_virtual_interface_packages() {
 
     for package in \
         kmod-dummy kmod-gre6 \
-        kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr; do
+        kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr kmod-qca-nss-drv-lag-mgr \
+        kmod-bonding; do
         if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config_path"; then
             echo "Forbidden virtual-interface package is selected: ${package}" >&2
             return 1
@@ -253,7 +255,7 @@ verify_virtual_interface_packages() {
         return 1
     fi
 
-    echo "Dummy, GRE6 and NSS GRE/EoGRE manager packages are excluded; generic kmod-gre is retained when selected by NSS dependencies."
+    echo "Dummy, GRE6, NSS GRE/EoGRE/LAG managers and bonding are excluded; generic kmod-gre remains available."
 }
 
 verify_docker_kernel_config() {
@@ -909,7 +911,7 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr|kmod-bonding)[[:space:]]' "$manifest"; then
+    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr|kmod-qca-nss-drv-lag-mgr|kmod-bonding)[[:space:]]' "$manifest"; then
         echo "Forbidden Dummy/GRE/bonding package found in image manifest: $manifest" >&2
         exit 1
     fi
