@@ -128,7 +128,7 @@ jobs:
             'CONFIG_PACKAGE_luci-proto-wireguard=m'; do
             grep -qx "$item" "$CONFIG" || { echo "Missing or incorrect config: $item"; exit 1; }
           done
-          for forbidden in docker dockerd dockerman kmod-dummy kmod-gre6 kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr; do
+          for forbidden in docker dockerd dockerman kmod-dummy kmod-gre6 kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr kmod-bonding; do
             if grep -qx "CONFIG_PACKAGE_${forbidden}=y" "$CONFIG" || grep -qx "CONFIG_PACKAGE_${forbidden}=m" "$CONFIG"; then
               echo "Forbidden package selected in standard config: ${forbidden}" >&2
               exit 1
