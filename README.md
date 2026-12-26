@@ -92,6 +92,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 - dockerd 的 `uci-firewall` 依赖由 `firewall4` 提供；Docker 选用 `iptables-nft` / `ip6tables-nft` 作为 IPv4/IPv6 provider，与 firewall4/nftables 共存，不选择 legacy iptables。`xtables-nft`、`kmod-nft-compat`、iptables 扩展、IPv4/IPv6 NAT、physdev、IPVS、bridge-netfilter、veth 和 conntrack 模块均纳入依赖检查。
 - **已处理 dummy0 冲突：** 上游 `DOCKER_NET_MACVLAN` 默认开启并选择 `kmod-dummy`。Docker overlay 明确关闭 macvlan、overlay、加密 overlay 和 TFTP 可选后端，保留标准 bridge/veth 网络；构建脚本在 defconfig 后和最终 manifest 中禁止 `kmod-dummy`。
 - Docker 的 dockerd init 会创建独立的 `docker0` bridge 和 Docker firewall zone；不覆盖 LAN bridge。它与 OpenClash、PBR、UPnP、原生 nftables FullCone、SQM、WireGuard 没有已发现的包级冲突；iptables-nft 与 firewall4 共享内核 netfilter 框架，规则交互仍须在实际设备上验证。
+- Docker daemon 默认不自动启用，避免空闲时占用路由器资源；需要使用时可在 LuCI 服务管理中启用，或执行 `/etc/init.d/dockerd enable && /etc/init.d/dockerd start`。
 - 第三方 `openwrt_packages` feed 仅安装 QuickFile；即使索引阶段能扫描到同名 Dockerman 包，也不会把该 feed 的 Dockerman 链接进构建树。实际使用官方 ImmortalWrt LuCI feed 的 Dockerman 版本。
 - Docker 运行时的 NAT、容器 DNS、端口映射、资源限制、容器存储增长和 NSS 硬件流量加速效果，不能仅凭静态依赖检查确认，需在设备上测试。
 
