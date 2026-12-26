@@ -17,6 +17,7 @@ BASE_PATH=$(cd "$NN6000V2_PATH" && pwd)
 Dev=${1:?Usage: build.sh <device-config> [debug|release] [standard|docker]}
 Build_Mod=${2:-release}
 Build_Variant=${3:-standard}
+BUILD_DATE=${BUILD_DATE:-$(date +'%Y%m%d')}
 
 case "$Build_Variant" in
     standard|docker) ;;
@@ -852,11 +853,25 @@ done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 FIRMWARE_DIR="$BASE_PATH/../firmware"
 mkdir -p "$FIRMWARE_DIR"
 find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi.img.gz" -o -name "*.itb" -o -name "*.fip" -o -name "*.ubi" -o -name "*rootfs.tar.gz" \) -exec sh -c '
-    variant="$1"; outdir="$2"; shift 2
+    build_date="$1"; outdir="$2"; shift 2
     for file do
-        cp -f "$file" "$outdir/$variant-$(basename "$file")"
+        base="$(basename "$file")"
+        case "$base" in
+            *.rootfs.tar.gz) dated="${base%.rootfs.tar.gz}-${build_date}.rootfs.tar.gz" ;;
+            *.efi.img.gz) dated="${base%.efi.img.gz}-${build_date}.efi.img.gz" ;;
+            *)
+                ext="${base##*.}"
+                stem="${base%.*}"
+                if [[ "$stem" == "$base" ]]; then
+                    dated="$base-$build_date"
+                else
+                    dated="$stem-$build_date.$ext"
+                fi
+                ;;
+        esac
+        cp -f "$file" "$outdir/$dated"
     done
-' sh "$Build_Variant" "$FIRMWARE_DIR" {} +
+' sh "$BUILD_DATE" "$FIRMWARE_DIR" {} +
 if find "$FIRMWARE_DIR" -maxdepth 1 -type f -iname '*nowifi*' | grep -q .; then
     echo "Error: NoWiFi artifact detected in firmware output." >&2
     exit 1
@@ -868,7 +883,8 @@ if [[ ! -d "$PACKAGE_DIR" ]] || ! find "$PACKAGE_DIR" -type f -name '*.apk' -pri
     echo "Error: package build output is missing; refusing to publish an incomplete firmware release." >&2
     exit 1
 fi
-tar -czf "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz" -C "$BASE_PATH/../$BUILD_DIR/bin" packages
-test -s "$FIRMWARE_DIR/$Build_Variant-packages.tar.gz"
+PACKAGE_ARCHIVE="immortalwrt-qualcommax-ipq60xx-$BUILD_DATE-packages.tar.gz"
+tar -czf "$FIRMWARE_DIR/$PACKAGE_ARCHIVE" -C "$BASE_PATH/../$BUILD_DIR/bin" packages
+test -s "$FIRMWARE_DIR/$PACKAGE_ARCHIVE"
 
 echo "Wi-Fi-enabled $Build_Variant firmware copied to: $FIRMWARE_DIR"
