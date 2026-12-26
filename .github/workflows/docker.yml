@@ -83,6 +83,9 @@ jobs:
             'CONFIG_PACKAGE_ucode-mod-socket=y' \
             'CONFIG_PACKAGE_luci-app-dockerman=y' \
             'CONFIG_PACKAGE_iptables-nft=y' \
+            'CONFIG_PACKAGE_ip6tables-nft=y' \
+            'CONFIG_PACKAGE_kmod-ip6tables=y' \
+            'CONFIG_PACKAGE_kmod-ipt-nat6=y' \
             'CONFIG_PACKAGE_iptables-mod-extra=y' \
             'CONFIG_PACKAGE_kmod-br-netfilter=y' \
             'CONFIG_PACKAGE_kmod-veth=y' \
@@ -137,7 +140,8 @@ jobs:
           grep -q 'Docker firmware manifest is missing required dependency' nn6000v2/scripts/build.sh
           grep -q 'Docker macvlan selected forbidden kmod-dummy' nn6000v2/scripts/build.sh
           grep -q 'Legacy iptables package conflicts' nn6000v2/scripts/build.sh
-          grep -q 'mount("cgroup2", "/sys/fs/cgroup"' nn6000v2/scripts/build.sh
+          grep -q 'Official Dockerman, Docker daemon, containerd, runc and Compose dependency metadata verified' nn6000v2/scripts/build.sh
+          grep -q 'procd mounts cgroup2 at /sys/fs/cgroup' nn6000v2/scripts/build.sh
           grep -q 'CONFIG_DOCKER_NET_MACVLAN=n' nn6000v2/configs/docker.config
           ! grep -q 'cgroupfs-mount\|luci-lib-docker' nn6000v2/configs/docker.config nn6000v2/scripts/build.sh
           git diff --check
