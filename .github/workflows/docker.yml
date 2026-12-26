@@ -104,7 +104,6 @@ jobs:
             'CONFIG_PACKAGE_kmod-ipt-nat=y' \
             'CONFIG_PACKAGE_kmod-ipt-physdev=y' \
             'CONFIG_PACKAGE_kmod-nf-ipvs=y' \
-            'CONFIG_PACKAGE_kmod-ipt-ipopt=y' \
             'CONFIG_DOCKER_CGROUP_OPTIONS=y' \
             'CONFIG_DOCKER_NET_MACVLAN=n' \
             'CONFIG_DOCKER_NET_OVERLAY=n' \
