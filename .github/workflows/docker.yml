@@ -95,6 +95,7 @@ jobs:
             'CONFIG_DOCKER_CGROUP_OPTIONS=y' \
             'CONFIG_DOCKER_NET_MACVLAN=n' \
             'CONFIG_DOCKER_NET_OVERLAY=n' \
+            'CONFIG_DOCKER_NET_TFTP=n' \
             'CONFIG_DOCKER_STO_EXT4=y' \
             'CONFIG_DOCKER_STO_BTRFS=n' \
             'CONFIG_DOCKER_STO_DEVMAPPER=n' \
@@ -104,6 +105,7 @@ jobs:
             'CONFIG_KERNEL_CGROUP_PIDS=y' \
             'CONFIG_KERNEL_CGROUP_NET_PRIO=y' \
             'CONFIG_KERNEL_NET_CLS_CGROUP=y' \
+            'CONFIG_KERNEL_RESOURCE_COUNTERS=y' \
             'CONFIG_KERNEL_MEMCG=y' \
             'CONFIG_KERNEL_NAMESPACES=y' \
             'CONFIG_KERNEL_NET_NS=y' \
@@ -134,6 +136,8 @@ jobs:
           grep -q '^verify_docker_kernel_config()' nn6000v2/scripts/build.sh
           grep -q 'Docker firmware manifest is missing required dependency' nn6000v2/scripts/build.sh
           grep -q 'Docker macvlan selected forbidden kmod-dummy' nn6000v2/scripts/build.sh
+          grep -q 'Legacy iptables package conflicts' nn6000v2/scripts/build.sh
+          grep -q 'mount("cgroup2", "/sys/fs/cgroup"' nn6000v2/scripts/build.sh
           grep -q 'CONFIG_DOCKER_NET_MACVLAN=n' nn6000v2/configs/docker.config
           ! grep -q 'cgroupfs-mount\|luci-lib-docker' nn6000v2/configs/docker.config nn6000v2/scripts/build.sh
           git diff --check
