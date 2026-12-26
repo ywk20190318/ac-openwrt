@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Validate the resolved package set after removing upstream NSS LAG defaults.
 # Docker variant permits ttyd because luci-app-dockerman depends on it.
 
 set -e
