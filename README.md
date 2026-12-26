@@ -76,10 +76,23 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ## 3. 构建方式
 
-- GitHub Actions 由 `main` 分支相关变更或手动触发，先执行标准版静态检查、`make defconfig`、内核 prepare、指定包 prepare，再进入完整标准版编译。
-- 标准版失败时保持自动重试状态，每 8 小时重试；标准版固件和软件包成功发布后自动关闭重试。
-- 本轮只构建和发布标准版，不启动 Docker 版编译；Docker 后续单独修复和验证。
+- 自动构建和每 8 小时失败重试已暂停；GitHub Actions 仅保留 `workflow_dispatch` 手动触发，推送代码和定时任务不会自动编译。
+- 手动构建仍以标准版为唯一发布基准，执行静态检查、`make defconfig`、内核 prepare、指定包 prepare 和完整标准版编译。
+- 不启动 Docker 版编译；Docker 版本继续暂停。
 - 每次只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
+
+### 标准版软件包与依赖审计（2026-12-26）
+
+审计依据：GitHub Actions Run #220 的最终固件 manifest、完整 APK 软件包归档和发布步骤。该轮标准版编译、镜像检查、APK 归档上传及 Release 发布均成功。
+
+- 固件内置包清单包含 OpenClash、磁盘管理、QuickFile、vlmcsd/KMS，以及 NSS/ECM、SSDK、PPPoE、nftables FullCone、IPv4/IPv6 和无线驱动所需的核心包。
+- PBR、UPnP、SQM、WireGuard、IGMP Proxy、MLD/IPv6 组播代理及 IPTV 工具作为独立 APK 提供，没有被误装进固件镜像；对应 LuCI 页面和用户态包均存在于归档的软件源索引中。
+- manifest 未发现 Docker/Dockerman、Passwall、SmartDNS、AdGuardHome、Tailscale、ZeroTier、Dummy、GRE6 或 NSS GRE/EoGRE 管理包。通用 `kmod-gre` 出现在 manifest 中，按本项目要求允许保留。
+- 标准版镜像成功生成，说明本次被选中的固件包依赖已由构建系统解析；没有阻断镜像生成的包冲突或未满足依赖。Feeds 扫描阶段仍有部分包的非致命 Makefile/dump 警告，不能把这些警告等同于已安装软件包冲突。
+- **发现一项配置偏差：** 已发布的 Run #220 manifest 意外包含 `kmod-bonding`。它不是本固件要求的功能，也不是当前 NSS 核心包的必要依赖；源码配置现已明确禁用，并增加 defconfig 与最终 manifest 双重检查。由于自动构建已暂停，当前 Release 中的二进制尚未重新生成，仍保留这项多余内核包。
+- `kmod-net-selftests` 也出现在本次 manifest 中；目前未发现它与已选功能冲突，但它不是本项目明确要求的功能包。
+
+以上是构建产物和包依赖层面的审计，不等于设备运行验收。未刷机情况下，无法验证无线实际发射、PPPoE 拨号、NSS 硬件转发、LuCI 服务启动和 `dummy0/erspan0` 在运行时是否消失。
 
 ### 视频桌面软件源排除
 
@@ -90,7 +103,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ### 虚拟网络设备清理
 
-固件构建时从 Qualcomm 默认包列表中移除 NSS GRE/EoGRE 管理模块，并禁用 Dummy、GRE、GRE6、Docker 与 Dockerman 相关包；内核配置同时禁用 Dummy/GRE 驱动。首次启动还会清理 `/etc/config/network` 中名称为 `dummy0`、`erspan0` 的 device 定义，以及绑定到这两个设备的 interface 定义，确保 LuCI「网络 → 接口 → 设备」不显示这两项。构建检查会验证清理逻辑、软件包选择和内核配置。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
+固件构建时排除 `kmod-dummy`、`kmod-gre6`、NSS GRE/EoGRE 管理模块，以及 Docker/Dockerman；通用 `kmod-gre` 不列为禁用项，若被其他功能依赖可以保留。NSS 虚拟接口功能保持启用。首次启动脚本会清理 `/etc/config/network` 中名称为 `dummy0`、`erspan0` 的 device 定义及其绑定的 interface 定义。构建阶段检查相关软件包选择和清理脚本；设备启动后的接口消失情况仍需真机验证。普通 Linux bridge、设备 LAN/WAN、IPv4/IPv6 基础网络和原生 nftables FullCone 保留。
 
 
 ## 4. 已排除的插件与服务
