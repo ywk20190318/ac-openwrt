@@ -43,7 +43,7 @@
 
 **基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
 
-**标准版与 Docker 版分开构建、分开发布。** 标准版仍是默认正式基准，不包含 Docker；Docker 版使用独立 overlay，额外集成 Docker、dockerd、containerd、runc 和 Dockerman 管理面板，不影响标准版依赖与发布。Docker 版当前作为实验构建，构建阶段会检查 cgroup、namespace、seccomp、OverlayFS 和 bridge/veth 内核依赖；设备资源占用和容器运行需另行实测。
+**标准版与 Docker 版分支隔离。** `main` 分支只维护标准版；`docker` 分支维护 Docker 专用配置、构建脚本检查和工作流。Docker 版额外集成 Docker CLI/Engine、containerd、runc、docker-compose、ttyd 和 Dockerman 管理面板，不改变标准版配置。Docker 版当前作为实验构建，设备资源占用和容器运行需另行实测。
 
 Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统库和内核 ABI；当前尚未完成兼容性验证。
 
@@ -76,12 +76,24 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 ## 3. 构建方式
 
-- 自动构建和每 8 小时失败重试均已暂停；日常代码推送不会触发固件编译，两个工作流均保留手动触发入口。
-- 标准版工作流：`.github/workflows/release.yml`，独立构建标准 ImmortalWrt 固件及完整 APK 归档。
-- Docker 版工作流：`.github/workflows/docker.yml`，独立叠加 `nn6000v2/configs/docker.config`，构建 Docker、dockerd、containerd、runc、Dockerman 管理面板及其内核依赖；失败不影响标准版。
+- 自动构建和每 8 小时失败重试均已暂停；两个版本均只允许手动触发。
+- 标准版工作流位于 `main` 分支：`.github/workflows/release.yml`。
+- Docker 版专用工作流位于 `docker` 分支：`.github/workflows/docker.yml`；专用配置为 `nn6000v2/configs/docker.config`。Docker 分支的提交不会触发标准版工作流。
 - 两个版本均执行静态检查、`make defconfig`、内核 prepare、指定包 prepare、完整编译、manifest 检查和 APK 归档。
 - 只构建带 WiFi 驱动的固件，不生成 `nowifi` 版本。
 - 新产物沿用上游 ImmortalWrt 文件名，并在扩展名前附加生成日期（`YYYYMMDD`）；APK 归档命名为 `immortalwrt-qualcommax-ipq60xx-YYYYMMDD-packages.tar.gz`。
+
+### Docker 版依赖与冲突审计（2026-12-26）
+
+本节记录 Docker 分支的源码级依赖审计结论；最终依赖解析仍以 Docker 分支的 `make defconfig` 和最终镜像 manifest 为准。
+
+- Docker CLI/daemon、containerd、runc、docker-compose、ttyd、ucode-mod-socket 和 `luci-app-dockerman` 均来自当前 ImmortalWrt feeds；当前 Dockerman Makefile 依赖 Docker、dockerd、docker-compose、ttyd、ucode-mod-socket，不再依赖旧的 `luci-lib-docker`。
+- 当前 ImmortalWrt packages feed 已不提供 `cgroupfs-mount`。上游 procd 在早期启动阶段直接将 cgroup2 挂载到 `/sys/fs/cgroup`，因此不应再把旧的 cgroupfs-mount 当作必需 APK。
+- dockerd 的 `uci-firewall` 依赖由 `firewall4` 提供；Docker 选用 `iptables-nft` 作为 `iptables` provider，与 firewall4/nftables 共存，不选择 legacy iptables。dockerd 需要的 iptables 扩展、NAT、physdev、IPVS、bridge-netfilter、veth 和 conntrack 模块纳入依赖检查。
+- **已处理 dummy0 冲突：** 上游 `DOCKER_NET_MACVLAN` 默认开启并选择 `kmod-dummy`。Docker overlay 明确关闭 macvlan、overlay、加密 overlay 和 TFTP 可选后端，保留标准 bridge/veth 网络；构建脚本在 defconfig 后和最终 manifest 中禁止 `kmod-dummy`。
+- Docker 的 dockerd init 会创建独立的 `docker0` bridge 和 Docker firewall zone；不覆盖 LAN bridge。它与 OpenClash、PBR、UPnP、原生 nftables FullCone、SQM、WireGuard 没有已发现的包级冲突；iptables-nft 与 firewall4 共享内核 netfilter 框架，规则交互仍须在实际设备上验证。
+- 第三方 `openwrt_packages` feed 仅安装 QuickFile；即使索引阶段能扫描到同名 Dockerman 包，也不会把该 feed 的 Dockerman 链接进构建树。实际使用官方 ImmortalWrt LuCI feed 的 Dockerman 版本。
+- Docker 运行时的 NAT、容器 DNS、端口映射、资源限制、容器存储增长和 NSS 硬件流量加速效果，不能仅凭静态依赖检查确认，需在设备上测试。
 
 ### 标准版软件包与依赖审计（2026-12-26）
 
