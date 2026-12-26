@@ -98,6 +98,19 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 以上是构建产物和包依赖层面的审计，不等于设备运行验收。未刷机情况下，无法验证无线实际发射、PPPoE 拨号、NSS 硬件转发、LuCI 服务启动和 `dummy0/erspan0` 在运行时是否消失。
 
+
+### 标准版成功编译基准配置（2026-12-26）
+
+为避免后续调整覆盖最后一次已验证成功的标准版配置，单独保存以下只读参考快照：
+
+- **基准配置快照：** [link_nn6000v2_immwrt.success-20261226.config](nn6000v2/configs/reference/link_nn6000v2_immwrt.success-20261226.config)
+- **对应活动配置：** `nn6000v2/configs/link_nn6000v2_immwrt.config`
+- **验证分支：** `main`
+- **成功构建：** [GitHub Actions Run #220](https://github.com/ywk20190318/ac-openwrt/actions/runs/51893019257)
+- **构建提交：** [`298f5c28ded5d1ea92e40f2101900ba3cdbc06f6`](https://github.com/ywk20190318/ac-openwrt/commit/298f5c28ded5d1ea92e40f2101900ba3cdbc06f6)
+
+**后续修改规则：** 活动配置继续用于日常开发；基准快照只作为对照，不随日常修改覆盖。每次调整配置后，应与该快照比较差异，并在编译前检查 NSS、PPPoE、Wi-Fi、nftables FullCone、IPv4/IPv6、文件系统及已排除模块等关键选项。只有新的标准版完整编译、manifest、APK 归档和 Release 均验证成功后，才另存新的成功基准快照，并同步更新本节记录。该快照代表该次成功构建所使用的配置，不代表后续所有提交都已验证。
+
 ### 视频桌面软件源排除
 
 路由器固件不使用 Wayland、Weston、Qt5/Qt6、SDL、Vulkan、桌面游戏及相关图形栈，因此构建时不启用上游 `video` feed。这样可以避免无关的图形软件依赖和 Qt Kconfig 递归依赖。未使用的 `fwknopd` / `luci-app-fwknopd` 与 `squeezelite` feed 包也从构建包树中排除，避免其已知的递归 Kconfig 选项干扰配置生成。
