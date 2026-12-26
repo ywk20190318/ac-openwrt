@@ -2,6 +2,11 @@ name: NN6000V2 Docker Firmware (docker branch)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - docker
+    paths:
+      - 'nn6000v2/configs/docker.config'
 
 permissions:
   contents: write
@@ -9,7 +14,7 @@ permissions:
 
 concurrency:
   group: nn6000v2-docker-firmware
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DEVICE_MODEL: link_nn6000v2_immwrt
