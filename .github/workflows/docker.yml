@@ -2,9 +2,6 @@ name: NN6000V2 Docker Firmware
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "README.md"
 
 permissions:
   contents: write
