@@ -71,7 +71,8 @@ jobs:
           sudo bash /tmp/init_build_environment.sh
           sudo -E apt-get install -y dos2unix libfuse-dev
           sudo timedatectl set-timezone Asia/Shanghai
-          echo "BUILD_DATE=$(date +'%y.%m.%d_%H.%M.%S')" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date +'%Y%m%d')" >> "$GITHUB_ENV"
+          echo "BUILD_STAMP=$(date +'%Y%m%d_%H%M%S')" >> "$GITHUB_ENV"
 
       - name: Clone upstream source
         id: upstream
@@ -206,12 +207,12 @@ jobs:
         run: |
           set -euo pipefail
           test -d firmware
-          find firmware -maxdepth 1 -type f -name 'standard-*.bin' -print -quit | grep -q .
-          find firmware -maxdepth 1 -type f -name 'standard-*.manifest' -print -quit | grep -q .
-          test -s firmware/standard-packages.tar.gz
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.bin" -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.manifest" -print -quit | grep -q .
+          test -s "firmware/immortalwrt-qualcommax-ipq60xx-${BUILD_DATE}-packages.tar.gz"
           cp upstream_commit.txt firmware/
-          printf 'Build date: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
-          (cd firmware && sha256sum standard-* upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+          printf 'Build date: %s\nBuild stamp: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$BUILD_STAMP" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum *-"$BUILD_DATE".bin *-"$BUILD_DATE".manifest *-"$BUILD_DATE"-packages.tar.gz upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
 
       - name: Upload standard firmware and APK packages
         uses: actions/upload-artifact@v4
@@ -224,14 +225,14 @@ jobs:
       - name: Publish standard release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
-          name: ${{ env.BUILD_DATE }}_${{ env.DEVICE_MODEL }}_standard
+          tag_name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
           files: firmware/*
           body: |
             ## Link NN6000V2 标准版
             - 本次正式交付基准：标准版
             - 不包含 Docker / Dockerman
             - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
-            - Docker 版本轮暂停，不参与标准版发布门槛，后续单独完善
+            - Docker 版独立构建、独立发布，不影响标准版交付
             - Qualcomm NSS/ECM 硬件加速以设备实测为准
           make_latest: true
