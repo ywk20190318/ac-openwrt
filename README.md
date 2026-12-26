@@ -89,8 +89,10 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 - PBR、UPnP、SQM、WireGuard 的用户态包与 LuCI 页面，以及 IGMP Proxy、MLD/IPv6 组播代理和 IPTV 的用户态组件，均作为独立 APK 收录在归档软件源中；这些包没有被误装进固件镜像。
 - manifest 未发现 Docker/Dockerman、Passwall、SmartDNS、AdGuardHome、Tailscale、ZeroTier、Dummy、GRE6 或 NSS GRE/EoGRE 管理包。通用 `kmod-gre` 出现在 manifest 中，按本项目要求允许保留。
 - 标准版镜像成功生成，说明本次被选中的固件包依赖已由构建系统解析；没有阻断镜像生成的包冲突或未满足依赖。Feeds 扫描阶段仍有部分包的非致命 Makefile/dump 警告，不能把这些警告等同于已安装软件包冲突。
+- WireGuard 的内核模块 `kmod-wireguard`，以及 SQM 所需的 CAKE/IFB/sched 内核模块仍内置于标准固件；WireGuard 用户态工具、SQM 脚本和对应 LuCI 页面才是可选 APK。因此这两项在用户态可选，但内核支持并非完全模块化。
 - **发现一项配置偏差：** 已发布的 Run #220 manifest 意外包含 `kmod-bonding`。它不是本固件要求的功能，也不是当前 NSS 核心包的必要依赖；源码配置现已明确禁用，并增加 defconfig 与最终 manifest 双重检查。由于自动构建已暂停，当前 Release 中的二进制尚未重新生成，仍保留这项多余内核包。
 - `kmod-net-selftests` 也出现在本次 manifest 中；目前未发现它与已选功能冲突，但它不是本项目明确要求的功能包。
+- 构建日志还出现 19 次 `your configuration is out of sync` 提示，集中在 target prepare 和 make world 阶段；没有阻止镜像生成，但属于待清理的配置同步警告，不能视为运行验证通过。
 
 以上是构建产物和包依赖层面的审计，不等于设备运行验收。未刷机情况下，无法验证无线实际发射、PPPoE 拨号、NSS 硬件转发、LuCI 服务启动和 `dummy0/erspan0` 在运行时是否消失。
 
