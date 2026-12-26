@@ -86,7 +86,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 审计依据：GitHub Actions Run #220 的最终固件 manifest、完整 APK 软件包归档和发布步骤。该轮标准版编译、镜像检查、APK 归档上传及 Release 发布均成功。
 
 - 固件内置包清单包含 OpenClash、磁盘管理、QuickFile、vlmcsd/KMS，以及 NSS/ECM、SSDK、PPPoE、nftables FullCone、IPv4/IPv6 和无线驱动所需的核心包。
-- PBR、UPnP、SQM、WireGuard、IGMP Proxy、MLD/IPv6 组播代理及 IPTV 工具作为独立 APK 提供，没有被误装进固件镜像；对应 LuCI 页面和用户态包均存在于归档的软件源索引中。
+- PBR、UPnP、SQM、WireGuard 的用户态包与 LuCI 页面，以及 IGMP Proxy、MLD/IPv6 组播代理和 IPTV 的用户态组件，均作为独立 APK 收录在归档软件源中；这些包没有被误装进固件镜像。
 - manifest 未发现 Docker/Dockerman、Passwall、SmartDNS、AdGuardHome、Tailscale、ZeroTier、Dummy、GRE6 或 NSS GRE/EoGRE 管理包。通用 `kmod-gre` 出现在 manifest 中，按本项目要求允许保留。
 - 标准版镜像成功生成，说明本次被选中的固件包依赖已由构建系统解析；没有阻断镜像生成的包冲突或未满足依赖。Feeds 扫描阶段仍有部分包的非致命 Makefile/dump 警告，不能把这些警告等同于已安装软件包冲突。
 - **发现一项配置偏差：** 已发布的 Run #220 manifest 意外包含 `kmod-bonding`。它不是本固件要求的功能，也不是当前 NSS 核心包的必要依赖；源码配置现已明确禁用，并增加 defconfig 与最终 manifest 双重检查。由于自动构建已暂停，当前 Release 中的二进制尚未重新生成，仍保留这项多余内核包。
