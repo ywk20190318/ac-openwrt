@@ -43,7 +43,7 @@
 
 **基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
 
-**标准版与 Docker 版分开构建、分开发布。** 标准版仍是默认正式基准，不包含 Docker；Docker 版使用独立 overlay，额外集成 Docker、dockerd、containerd、runc 和 Dockerman 管理面板，不影响标准版依赖与发布。Docker 版当前作为实验构建，设备资源占用和容器运行需另行实测。
+**标准版与 Docker 版分开构建、分开发布。** 标准版仍是默认正式基准，不包含 Docker；Docker 版使用独立 overlay，额外集成 Docker、dockerd、containerd、runc 和 Dockerman 管理面板，不影响标准版依赖与发布。Docker 版当前作为实验构建，构建阶段会检查 cgroup、namespace、seccomp、OverlayFS 和 bridge/veth 内核依赖；设备资源占用和容器运行需另行实测。
 
 Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统库和内核 ABI；当前尚未完成兼容性验证。
 
