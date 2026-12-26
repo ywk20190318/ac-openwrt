@@ -273,7 +273,13 @@ verify_docker_kernel_config() {
             return 1
         }
     done
-    echo "Docker cgroup, namespace, seccomp and OverlayFS kernel features verified."
+    for option in BRIDGE_NETFILTER VETH IP_VS IP_NF_NAT NETFILTER_XT_MATCH_PHYSDEV; do
+        grep -Eq "^CONFIG_${option}=(y|m)$" "$kernel_config" || {
+            echo "Docker bridge/NAT kernel module is not enabled: CONFIG_${option}" >&2
+            return 1
+        }
+    done
+    echo "Docker cgroup, namespace, seccomp, OverlayFS, bridge, veth and NAT kernel features verified."
 }
 
 verify_core_kernel_filesystems() {
@@ -423,7 +429,7 @@ verify_no_docker_and_modular_packages() {
     local pkg
 
     if [[ "$Build_Variant" == "standard" ]]; then
-        if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)=(y|m)$' "$config_path"; then
+        if grep -Eiq '^CONFIG_PACKAGE_(docker|dockerd|containerd|runc|luci-app-dockerman)=(y|m)$' "$config_path"; then
             echo "Docker runtime and management packages must be absent from standard firmware." >&2
             return 1
         fi
@@ -432,15 +438,24 @@ verify_no_docker_and_modular_packages() {
             return 1
         }
     else
-        for pkg in docker dockerd containerd runc cgroupfs-mount \
-            kmod-br-netfilter kmod-veth \
-            kmod-ipt-conntrack kmod-ipt-extra kmod-ipt-nat kmod-ipt-ipopt iptables-nft \
-            luci-app-dockerman luci-lib-docker; do
+        for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
+            luci-app-dockerman ca-certificates btrfs-progs libseccomp tini uci-firewall \
+            iptables-nft iptables-mod-extra \
+            kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
+            kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
                 echo "Docker dependency or Dockerman UI missing after defconfig: ${pkg}" >&2
                 return 1
             }
         done
+        if grep -Eq '^CONFIG_PACKAGE_kmod-dummy=(y|m)$' "$config_path"; then
+            echo "Docker macvlan selected forbidden kmod-dummy; dummy0 must remain absent." >&2
+            return 1
+        fi
+        if ! grep -Eq '^# CONFIG_DOCKER_NET_MACVLAN is not set$|^CONFIG_DOCKER_NET_MACVLAN=n$' "$config_path"; then
+            echo "Docker macvlan must be disabled to prevent kmod-dummy/dummy0." >&2
+            return 1
+        fi
     fi
 
     for pkg in \
@@ -807,17 +822,25 @@ while IFS= read -r manifest; do
         echo "Forbidden Dummy/GRE/bonding package found in image manifest: $manifest" >&2
         exit 1
     fi
-    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc|luci-app-dockerman|luci-lib-docker)[[:space:]]' "$manifest"; then
+    if [[ "$Build_Variant" == "standard" ]] && grep -Eiq '^(docker|dockerd|containerd|runc|luci-app-dockerman)[[:space:]]' "$manifest"; then
         echo "Docker package found in standard firmware manifest: $manifest" >&2
         exit 1
     fi
     if [[ "$Build_Variant" == "docker" ]]; then
-        for pkg in docker dockerd containerd runc luci-app-dockerman luci-lib-docker; do
+        for pkg in docker dockerd containerd runc docker-compose ttyd ucode-mod-socket \
+            luci-app-dockerman ca-certificates btrfs-progs libseccomp tini uci-firewall \
+            iptables-nft iptables-mod-extra \
+            kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
+            kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
-                echo "Docker firmware manifest is missing $pkg: $manifest" >&2
+                echo "Docker firmware manifest is missing required dependency $pkg: $manifest" >&2
                 exit 1
             }
         done
+        if grep -Eiq '^kmod-dummy[[:space:]]' "$manifest"; then
+            echo "Forbidden kmod-dummy found in Docker firmware manifest: $manifest" >&2
+            exit 1
+        fi
     fi
 done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
