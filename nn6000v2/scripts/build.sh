@@ -491,7 +491,28 @@ verify_no_bonding_package() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local key
 
-    if grep -Eq '^CONFIG_PACKAGE_kmod-bonding=(y|m)
+    if grep -Eq '^CONFIG_PACKAGE_kmod-bonding=(y|m)$' "$config_path"; then
+        echo "Forbidden kmod-bonding package is selected; NSS LAG is not used on this device." >&2
+        echo "Resolved bonding/LAG configuration:" >&2
+        for key in \
+            CONFIG_NSS_DRV_LAG_ENABLE \
+            CONFIG_PACKAGE_kmod-qca-nss-drv-lag-mgr \
+            CONFIG_PACKAGE_kmod-bonding \
+            CONFIG_BONDING; do
+            grep -E "^${key}=" "$config_path" >&2 || true
+            grep -E "^# ${key} is not set$" "$config_path" >&2 || true
+        done
+        if [[ -s "$BASE_PATH/../$BUILD_DIR/tmp/.packageinfo" ]]; then
+            grep -F -A 30 -m 1 "Package: kmod-bonding" \
+                "$BASE_PATH/../$BUILD_DIR/tmp/.packageinfo" >&2 || true
+        fi
+        return 1
+    fi
+
+    echo "Forbidden kmod-bonding package is not selected."
+}
+
+verify_no_optional_plugins() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local pkg
     local -a excluded_plugins=(
