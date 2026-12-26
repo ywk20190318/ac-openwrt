@@ -442,7 +442,7 @@ verify_no_docker_and_modular_packages() {
             luci-app-dockerman ca-certificates btrfs-progs libseccomp tini firewall4 \
             iptables-nft ip6tables-nft xtables-nft kmod-nft-compat kmod-ipt-core \
             libnftnl libiptext libiptext6 libiptext-nft libxtables iptables-mod-extra \
-            kmod-ip6tables kmod-ipt-nat6 kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
+            kmod-ip6tables kmod-ipt-nat6 kmod-nf-conntrack kmod-nf-nat kmod-br-netfilter kmod-veth kmod-ipt-conntrack kmod-ipt-extra \
             kmod-ipt-nat kmod-ipt-physdev kmod-nf-ipvs kmod-ipt-ipopt; do
             grep -q "^CONFIG_PACKAGE_${pkg}=y$" "$config_path" || {
                 echo "Docker dependency or Dockerman UI missing after defconfig: ${pkg}" >&2
