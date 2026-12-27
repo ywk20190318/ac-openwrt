@@ -1,13 +1,13 @@
 name: JDCloud ER1 Standard Firmware
 
+on:
+  workflow_dispatch:
   push:
     branches:
       - er1
     paths:
       - ".github/workflows/er1.yml"
       - "er1/**"
-on:
-  workflow_dispatch:
 
 permissions:
   contents: write
