@@ -1,0 +1,299 @@
+name: JDCloud ER1 Standard Firmware
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: er1-standard-release-20261215
+  cancel-in-progress: true
+
+env:
+  DEVICE_MODEL: jdcloud_re-cs-07_immwrt
+  REPO_URL: https://github.com/VIKINGYFY/immortalwrt.git
+  REPO_BRANCH: main
+
+jobs:
+  retry_gate:
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+    steps:
+      - name: Decide whether a scheduled retry is needed
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          runs="$(gh run list --workflow .github/workflows/release.yml --branch er1 --limit 20 --json databaseId,status,conclusion,event)"
+          previous="$(jq -c --arg id "$GITHUB_RUN_ID" '[.[] | select((.databaseId | tostring) != $id) | select(.status == "completed")] | .[0] // empty' <<< "$runs")"
+          if [[ -z "$previous" ]]; then
+            echo "No previous completed standard run; retrying."
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            conclusion="$(jq -r '.conclusion // ""' <<< "$previous")"
+            if [[ "$conclusion" == "success" ]]; then
+              echo "Previous standard build succeeded; scheduled retry is disabled."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Previous standard build concluded '$conclusion'; retrying."
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+  standard:
+    needs: retry_gate
+    if: ${{ needs.retry_gate.outputs.should_run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      BUILD_DIR: action_build-standard
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Prepare build environment
+        run: |
+          set -euxo pipefail
+          df -h
+          sudo apt-get update
+          curl -fsSL https://build-scripts.immortalwrt.org/init_build_environment.sh -o /tmp/init_build_environment.sh
+          sudo bash /tmp/init_build_environment.sh
+          sudo -E apt-get install -y dos2unix libfuse-dev
+          sudo timedatectl set-timezone Asia/Shanghai
+          echo "BUILD_DATE=$(date +'%Y%m%d')" >> "$GITHUB_ENV"
+          echo "BUILD_STAMP=$(date +'%Y%m%d_%H%M%S')" >> "$GITHUB_ENV"
+
+      - name: Clone upstream source
+        id: upstream
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "$REPO_BRANCH" "$REPO_URL" "$BUILD_DIR"
+          UPSTREAM_COMMIT="$(git -C "$BUILD_DIR" rev-parse HEAD)"
+          echo "$UPSTREAM_COMMIT" | tee upstream_commit.txt
+          echo "commit=$UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
+          if [ -f "$BUILD_DIR/scripts/projectsmirrors.json" ]; then
+            sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$BUILD_DIR/scripts/projectsmirrors.json"
+          fi
+
+      - name: Restore OpenWrt download and compiler caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            action_build-standard/.ccache
+            action_build-standard/dl
+          key: er1-${{ runner.os }}-${{ hashFiles('er1/configs/link_er1_immwrt.config') }}-${{ steps.upstream.outputs.commit }}
+          restore-keys: |
+            er1-${{ runner.os }}-${{ hashFiles('er1/configs/link_er1_immwrt.config') }}-
+
+      - name: Static validation
+        run: |
+          set -euo pipefail
+          for script in er1/scripts/*.sh er1/patches/992_network_config.sh; do
+            bash -n "$script"
+          done
+          sh -n er1/patches/991_custom_settings
+          sh -n er1/patches/994_set_apk_repos
+          CONFIG=er1/configs/link_er1_immwrt.config
+          test -s "$CONFIG"
+          for item in \
+            'CONFIG_PACKAGE_kmod-dsa=y' \
+            'CONFIG_PACKAGE_ethtool=y' \
+            'CONFIG_NSS_DRV_CRYPTO_ENABLE=y' \
+            'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
+            'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
+            'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
+            'CONFIG_PACKAGE_luci-app-openclash=y' \
+            'CONFIG_PACKAGE_luci-app-diskman=y' \
+            'CONFIG_PACKAGE_luci-app-quickfile=y' \
+            'CONFIG_PACKAGE_vlmcsd=y' \
+            'CONFIG_PACKAGE_luci-app-vlmcsd=y' \
+            'CONFIG_PACKAGE_pbr=m' \
+            'CONFIG_PACKAGE_luci-app-pbr=m' \
+            'CONFIG_PACKAGE_miniupnpd-nftables=m' \
+            'CONFIG_PACKAGE_luci-app-upnp=m' \
+            'CONFIG_PACKAGE_sqm-scripts=m' \
+            'CONFIG_PACKAGE_luci-app-sqm=m' \
+            'CONFIG_PACKAGE_kmod-wireguard=y' \
+            'CONFIG_PACKAGE_wireguard-tools=m' \
+            'CONFIG_PACKAGE_luci-proto-wireguard=m'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing or incorrect config: $item"; exit 1; }
+          done
+          for forbidden in docker dockerd dockerman kmod-dummy kmod-gre6 kmod-qca-nss-drv-gre kmod-qca-nss-drv-eogremgr kmod-bonding; do
+            if grep -qx "CONFIG_PACKAGE_${forbidden}=y" "$CONFIG" || grep -qx "CONFIG_PACKAGE_${forbidden}=m" "$CONFIG"; then
+              echo "Forbidden package selected in standard config: ${forbidden}" >&2
+              exit 1
+            fi
+          done
+          for item in \
+            'CONFIG_PACKAGE_kmod-inet-diag=y' \
+            'CONFIG_PACKAGE_parted=y' \
+            'CONFIG_PACKAGE_blkid=y' \
+            'CONFIG_PACKAGE_smartmontools=y' \
+            'CONFIG_PACKAGE_e2fsprogs=y' \
+            'CONFIG_PACKAGE_lsblk=y' \
+            'CONFIG_PACKAGE_kmod-fs-btrfs=y' \
+            'CONFIG_PACKAGE_kmod-fs-msdos=y' \
+            'CONFIG_PACKAGE_kmod-nls-base=y' \
+            'CONFIG_PACKAGE_kmod-nls-utf8=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp932=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp936=y' \
+            'CONFIG_PACKAGE_kmod-nls-cp950=y' \
+            'CONFIG_PACKAGE_dosfstools=y' \
+            'CONFIG_PACKAGE_exfat-mkfs=y' \
+            'CONFIG_PACKAGE_exfat-fsck=y'; do
+            grep -qx "$item" "$CONFIG" || { echo "Missing package dependency: $item"; exit 1; }
+          done
+          grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' er1/scripts/feeds.sh
+          grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' er1/scripts/feeds.sh
+          grep -q '^clone_openclash()' er1/scripts/packages.sh
+          grep -q '^clone_diskman()' er1/scripts/packages.sh
+          grep -q '    clone_openclash' er1/scripts/update.sh
+          grep -q '    clone_diskman' er1/scripts/update.sh
+          grep -q '^fix_nss_disabled_feature_detection()' er1/scripts/build.sh
+          grep -q 'fix_nss_disabled_feature_detection$' er1/scripts/build.sh
+          grep -q '^install_virtual_device_cleanup_service()' er1/scripts/build.sh
+          grep -q 'cleanup-virtual-devices' er1/scripts/build.sh
+          grep -q 'NSS virtual interfaces stay enabled' er1/scripts/build.sh
+          grep -q '^  DEPENDS:=+kmod-nft-nat$' er1/packages/fullconenat-nft/Makefile
+          grep -q 'CONFIG_NFT_FULLCONE' er1/packages/fullconenat-nft/Makefile
+          grep -qx 'CONFIG_NFT_FULLCONE=m' er1/packages/fullconenat-nft/Makefile
+          NETWORK=er1/patches/992_network_config.sh
+          grep -q 'CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y' "$CONFIG"
+          if grep -Eq '^CONFIG_PACKAGE_(kmod-ath|kmod-ath11k|kmod-ath11k-ahb|kmod-ath11k-pci|ath11k-firmware-ipq6018|ath11k-firmware-ipq6018-ddwrt|ath11k-firmware-qcn9074|ath11k-firmware-qcn9074-ddwrt|ipq-wifi-[^=]+)=(y|m)          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' er1/patches/991_custom_settings
+          grep -q 'configure_default_services' er1/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" er1/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' er1/patches/991_custom_settings
+          grep -q '^verify_er1_device_profile()' er1/scripts/build.sh
+          grep -q 'verify_er1_device_profile' er1/scripts/build.sh
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x er1/scripts/*.sh
+          bash ./er1/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.bin" -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.manifest" -print -quit | grep -q .
+          test -s "firmware/immortalwrt-qualcommax-ipq60xx-${BUILD_DATE}-packages.tar.gz"
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nBuild stamp: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$BUILD_STAMP" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum *-"$BUILD_DATE".bin *-"$BUILD_DATE".manifest *-"$BUILD_DATE"-packages.tar.gz upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: er1-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## 京东云太乙 ER1 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版独立构建、独立发布，不影响标准版交付
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
+ "$CONFIG"; then
+            echo 'ER1 config must not select Wi-Fi drivers or firmware.' >&2
+            exit 1
+          fi
+          ! grep -Eiq 'WIFI_|wireless\.radio|default_radio' "$NETWORK"
+          grep -q "network.wan.peerdns='0'" "$NETWORK"
+          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
+          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
+          grep -q "223.5.5.5" "$NETWORK"
+          grep -q "8.8.8.8" "$NETWORK"
+          grep -q "119.29.29.29" "$NETWORK"
+          grep -q 'flow_offloading=1' er1/patches/991_custom_settings
+          grep -q 'configure_default_services' er1/patches/991_custom_settings
+          grep -q "uci -q set vlmcsd.config.enabled='1'" er1/patches/991_custom_settings
+          grep -q 'for service in quickfile vlmcsd' er1/patches/991_custom_settings
+          git diff --check
+
+      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
+        run: |
+          set -euo pipefail
+          chmod +x er1/scripts/*.sh
+          bash ./er1/scripts/build.sh "$DEVICE_MODEL" release standard
+
+      - name: Upload package metadata dump diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-metadata-dumps-${{ github.run_number }}
+          path: action_build-standard/logs/feeds/**/dump.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify and package standard outputs
+        run: |
+          set -euo pipefail
+          test -d firmware
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.bin" -print -quit | grep -q .
+          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.manifest" -print -quit | grep -q .
+          test -s "firmware/immortalwrt-qualcommax-ipq60xx-${BUILD_DATE}-packages.tar.gz"
+          cp upstream_commit.txt firmware/
+          printf 'Build date: %s\nBuild stamp: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$BUILD_STAMP" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
+          (cd firmware && sha256sum *-"$BUILD_DATE".bin *-"$BUILD_DATE".manifest *-"$BUILD_DATE"-packages.tar.gz upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
+
+      - name: Upload standard firmware and APK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: er1-standard-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish standard release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
+          name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
+          files: firmware/*
+          body: |
+            ## 京东云太乙 ER1 标准版
+            - 本次正式交付基准：标准版
+            - 不包含 Docker / Dockerman
+            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
+            - Docker 版独立构建、独立发布，不影响标准版交付
+            - Qualcomm NSS/ECM 硬件加速以设备实测为准
+          make_latest: true
