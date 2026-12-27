@@ -1,13 +1,13 @@
 name: JDCloud ER1 Standard Firmware
 
-on:
-  workflow_dispatch:
   push:
     branches:
       - er1
     paths:
       - ".github/workflows/er1.yml"
       - "er1/**"
+on:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -98,9 +98,9 @@ jobs:
           path: |
             action_build-standard/.ccache
             action_build-standard/dl
-          key: er1-${{ runner.os }}-${{ hashFiles('er1/configs/link_er1_immwrt.config') }}-${{ steps.upstream.outputs.commit }}
+          key: er1-${{ runner.os }}-${{ hashFiles('er1/configs/jdcloud_re-cs-07_immwrt.config') }}-${{ steps.upstream.outputs.commit }}
           restore-keys: |
-            er1-${{ runner.os }}-${{ hashFiles('er1/configs/link_er1_immwrt.config') }}-
+            er1-${{ runner.os }}-${{ hashFiles('er1/configs/jdcloud_re-cs-07_immwrt.config') }}-
 
       - name: Static validation
         run: |
@@ -110,7 +110,7 @@ jobs:
           done
           sh -n er1/patches/991_custom_settings
           sh -n er1/patches/994_set_apk_repos
-          CONFIG=er1/configs/link_er1_immwrt.config
+          CONFIG=er1/configs/jdcloud_re-cs-07_immwrt.config
           test -s "$CONFIG"
           for item in \
             'CONFIG_PACKAGE_kmod-dsa=y' \
@@ -176,69 +176,7 @@ jobs:
           grep -qx 'CONFIG_NFT_FULLCONE=m' er1/packages/fullconenat-nft/Makefile
           NETWORK=er1/patches/992_network_config.sh
           grep -q 'CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y' "$CONFIG"
-          if grep -Eq '^CONFIG_PACKAGE_(kmod-ath|kmod-ath11k|kmod-ath11k-ahb|kmod-ath11k-pci|ath11k-firmware-ipq6018|ath11k-firmware-ipq6018-ddwrt|ath11k-firmware-qcn9074|ath11k-firmware-qcn9074-ddwrt|ipq-wifi-[^=]+)=(y|m)          grep -q "network.wan.peerdns='0'" "$NETWORK"
-          grep -q "dhcp.lan.leasetime='1d'" "$NETWORK"
-          grep -q "network.lan.ip6ifaceid='eui64'" "$NETWORK"
-          grep -q "223.5.5.5" "$NETWORK"
-          grep -q "8.8.8.8" "$NETWORK"
-          grep -q "119.29.29.29" "$NETWORK"
-          grep -q 'flow_offloading=1' er1/patches/991_custom_settings
-          grep -q 'configure_default_services' er1/patches/991_custom_settings
-          grep -q "uci -q set vlmcsd.config.enabled='1'" er1/patches/991_custom_settings
-          grep -q 'for service in quickfile vlmcsd' er1/patches/991_custom_settings
-          grep -q '^verify_er1_device_profile()' er1/scripts/build.sh
-          grep -q 'verify_er1_device_profile' er1/scripts/build.sh
-          git diff --check
-
-      - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
-        run: |
-          set -euo pipefail
-          chmod +x er1/scripts/*.sh
-          bash ./er1/scripts/build.sh "$DEVICE_MODEL" release standard
-
-      - name: Upload package metadata dump diagnostics
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-metadata-dumps-${{ github.run_number }}
-          path: action_build-standard/logs/feeds/**/dump.txt
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Verify and package standard outputs
-        run: |
-          set -euo pipefail
-          test -d firmware
-          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.bin" -print -quit | grep -q .
-          find firmware -maxdepth 1 -type f -name "*-${BUILD_DATE}.manifest" -print -quit | grep -q .
-          test -s "firmware/immortalwrt-qualcommax-ipq60xx-${BUILD_DATE}-packages.tar.gz"
-          cp upstream_commit.txt firmware/
-          printf 'Build date: %s\nBuild stamp: %s\nUpstream: %s\nVariant: standard\n' "$BUILD_DATE" "$BUILD_STAMP" "$(cat upstream_commit.txt)" > firmware/BUILD_INFO.txt
-          (cd firmware && sha256sum *-"$BUILD_DATE".bin *-"$BUILD_DATE".manifest *-"$BUILD_DATE"-packages.tar.gz upstream_commit.txt BUILD_INFO.txt > SHA256SUMS)
-
-      - name: Upload standard firmware and APK packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: er1-standard-${{ github.run_number }}
-          path: firmware/*
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish standard release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
-          name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
-          files: firmware/*
-          body: |
-            ## 京东云太乙 ER1 标准版
-            - 本次正式交付基准：标准版
-            - 不包含 Docker / Dockerman
-            - 包含固件、manifest、独立 APK 软件包归档及 SHA256 校验
-            - Docker 版独立构建、独立发布，不影响标准版交付
-            - Qualcomm NSS/ECM 硬件加速以设备实测为准
-          make_latest: true
- "$CONFIG"; then
+          if grep -Eq '^CONFIG_PACKAGE_(kmod-ath|kmod-ath11k|kmod-ath11k-ahb|kmod-ath11k-pci|ath11k-firmware-ipq6018|ath11k-firmware-ipq6018-ddwrt|ath11k-firmware-qcn9074|ath11k-firmware-qcn9074-ddwrt|ipq-wifi-[^=]+)=(y|m)$' "$CONFIG"; then
             echo 'ER1 config must not select Wi-Fi drivers or firmware.' >&2
             exit 1
           fi
@@ -253,6 +191,8 @@ jobs:
           grep -q 'configure_default_services' er1/patches/991_custom_settings
           grep -q "uci -q set vlmcsd.config.enabled='1'" er1/patches/991_custom_settings
           grep -q 'for service in quickfile vlmcsd' er1/patches/991_custom_settings
+          grep -q '^verify_er1_device_profile()' er1/scripts/build.sh
+          grep -q 'verify_er1_device_profile' er1/scripts/build.sh
           git diff --check
 
       - name: Full preflight, defconfig, kernel prepare, package prepare and standard build
