@@ -12,3 +12,5 @@
 构建工作流：`.github/workflows/er1.yml`。
 
 ER1 分支独立构建和发布；标准版 `main` 分支不作修改。
+
+首次构建使用 er1 分支专用 Actions 工作流；仅该分支的 ER1 文件变更会触发构建。
