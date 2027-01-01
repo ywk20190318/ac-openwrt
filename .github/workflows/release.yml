@@ -11,7 +11,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: nn6000v2-standard-release-20261215
+  group: nn6000v2-standard-release-${{ github.ref }}
   cancel-in-progress: true
 
 env:
