@@ -50,4 +50,12 @@ define Package/concord/install
 	$(INSTALL_CONF) ./files/etc/concord/config.yaml $(1)/etc/concord/config.yaml
 endef
 
+# Register the service for boot, while the UCI enabled flag keeps the core
+# stopped until the administrator explicitly enables it in LuCI.
+define Package/concord/postinst
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] || /etc/init.d/concord enable
+exit 0
+endef
+
 $(eval $(call BuildPackage,concord))
