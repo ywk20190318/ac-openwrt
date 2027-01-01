@@ -110,6 +110,8 @@ jobs:
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
           ! grep -q '^CONFIG_PACKAGE_luci-app-openclash=' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_concord=y' "$CONFIG"
+          grep -qx 'CONFIG_PACKAGE_luci-app-concord=y' "$CONFIG"
           for item in \
             'CONFIG_PACKAGE_kmod-dsa=y' \
             'CONFIG_PACKAGE_ethtool=y' \
