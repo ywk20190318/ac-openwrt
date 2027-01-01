@@ -4,7 +4,7 @@ PKG_NAME:=concord
 PKG_VERSION:=0.1.1
 PKG_RELEASE:=3
 PKG_SOURCE:=concord-v$(PKG_VERSION).$(PKG_RELEASE)-aarch64-unknown-linux-musl
-PKG_SOURCE_URL:=https://github.com/concord-net/concord/releases/download/v$(PKG_VERSION)%2B$(PKG_RELEASE)/
+PKG_SOURCE_URL:=https://github.com/concord-net/concord/releases/download/v$(PKG_VERSION)%2B$(PKG_RELEASE)
 PKG_HASH:=05bb3193f2be25218bdc68857bb457c1333444fcf826c213e30964d8f2698a12
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
