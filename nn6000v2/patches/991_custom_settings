@@ -230,7 +230,7 @@ EOF
 
 #-------------------------------------------------------------------------------
 # Enable user-requested services by default when their init scripts are present.
-# OpenClash core provisioning remains a separate runtime/package concern.
+# Concord is installed but remains disabled until the user configures and enables it.
 #-------------------------------------------------------------------------------
 configure_default_services() {
     local service
@@ -245,8 +245,8 @@ configure_default_services() {
     fi
 
     # QuickFile has no UCI enable switch; enable its init service directly.
-    # OpenClash itself is preinstalled, but its daemon stays off until the user
-    # installs a compatible core and configures a working proxy profile.
+    # Concord is preinstalled, but its daemon stays off until the user
+    # configures a working proxy profile and explicitly enables the service.
     for service in quickfile vlmcsd; do
         if [ -x "/etc/init.d/$service" ]; then
             if /etc/init.d/"$service" enable; then
@@ -283,7 +283,7 @@ main() {
     # 网络优化
     configure_network_optimization
 
-    # OpenClash and KMS default service startup
+    # Concord stays disabled; only QuickFile and KMS start by default
     configure_default_services
 
     log_info "自定义配置应用完成"
