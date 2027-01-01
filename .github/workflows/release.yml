@@ -117,7 +117,7 @@ jobs:
             'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
             'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
             'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
-            'CONFIG_PACKAGE_concord=y' \\
+            'CONFIG_PACKAGE_concord=y' \
             'CONFIG_PACKAGE_luci-app-concord=y' \
             'CONFIG_PACKAGE_luci-app-diskman=y' \
             'CONFIG_PACKAGE_luci-app-quickfile=y' \
