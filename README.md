@@ -41,7 +41,7 @@
 
 **Meve/Wzzy：** 其他插件本身不预装；后期安装依赖按插件 Makefile 和运行依赖审查后纳入固件或 APK 仓库。Wzzy LuCI 页面终端明确排除。
 
-**基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、OpenClash TProxy 所需内核能力纳入配置。
+**基础固件：** NN6000V2 Qualcomm 以太网、ATH11K Wi-Fi、NSS 12.5、PPPoE、802.1Q、IPv4/IPv6、nftables、原生 FullCone、DNS/DHCP、Nginx/LuCI。SQM/CAKE、WireGuard、Concord 所需的 TUN/TProxy 基础内核能力纳入配置，但首次启动不启用流量接管。
 
 **main 分支只维护标准版。** Docker 版的专用配置、依赖审计、构建脚本和工作流全部放在独立 `docker` 分支，不混入标准版分支。Docker 版当前作为实验构建，设备资源占用和容器运行需另行实测。
 
