@@ -479,7 +479,7 @@ verify_no_optional_plugins() {
     local config_path="$BASE_PATH/../$BUILD_DIR/.config"
     local pkg
     for pkg in \
-        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg \
+        luci-app-store luci-app-istorex taskd luci-lib-taskd luci-lib-xterm luci-lib-ipkg luci-app-openclash \
         luci-app-quickstart luci-app-lucky luci-app-oaf luci-app-adguardhome \
         luci-app-passwall luci-app-passwall2 luci-app-homeproxy luci-app-v2raya \
         luci-app-zerotier luci-app-easytier luci-app-tailscale luci-app-smartdns \
@@ -808,7 +808,7 @@ make -j$(($(nproc) + 1)) || make -j1 V=s
 
 # Verify the image manifest matches the requested firmware variant.
 while IFS= read -r manifest; do
-    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr|kmod-bonding)[[:space:]]' "$manifest"; then
+    if grep -Eiq '^(kmod-dummy|kmod-gre6|kmod-qca-nss-drv-gre|kmod-qca-nss-drv-eogremgr|kmod-bonding|luci-app-openclash)[[:space:]]' "$manifest"; then
         echo "Forbidden Dummy/GRE/bonding package found in image manifest: $manifest" >&2
         exit 1
     fi
