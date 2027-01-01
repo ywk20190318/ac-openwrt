@@ -14,7 +14,7 @@ enabled.description = translate("Disabled by default. Enabling the service start
 local status = s:option(DummyValue, "_status", translate("Process status"))
 status.rawhtml = false
 status.cfgvalue = function()
-	if sys.call("pgrep -x concord >/dev/null 2>&1") == 0 then
+	if sys.call("pidof concord >/dev/null 2>&1") == 0 then
 		return translate("Running")
 	end
 	return translate("Stopped")
