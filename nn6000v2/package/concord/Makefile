@@ -42,20 +42,14 @@ endef
 define Package/concord/install
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/concord $(1)/usr/bin/concord
-	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/rc.d
 	$(INSTALL_BIN) ./files/etc/init.d/concord $(1)/etc/init.d/concord
+	$(LN) ../init.d/concord $(1)/etc/rc.d/S95concord
+	$(LN) ../init.d/concord $(1)/etc/rc.d/K10concord
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/etc/config/concord $(1)/etc/config/concord
 	$(INSTALL_DIR) $(1)/etc/concord
 	$(INSTALL_CONF) ./files/etc/concord/config.yaml $(1)/etc/concord/config.yaml
-endef
-
-# Register the service for boot, while the UCI enabled flag keeps the core
-# stopped until the administrator explicitly enables it in LuCI.
-define Package/concord/postinst
-#!/bin/sh
-[ -n "${IPKG_INSTROOT}" ] || /etc/init.d/concord enable
-exit 0
 endef
 
 $(eval $(call BuildPackage,concord))
