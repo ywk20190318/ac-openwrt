@@ -35,7 +35,7 @@
 
 ### 2.2 固件内置、默认安装与后期安装
 
-**默认安装：** Concord 核心及 LuCI 管理页、磁盘管理、QuickFile、KMS（vlmcsd）。Concord 首次启动保持停用；默认不启用 TUN、DNS 接管或流量重定向，用户完成配置并主动启用服务后才运行。KMS 与 QuickFile 服务默认启用；磁盘管理是管理界面，不额外启动后台守护进程。
+**默认安装：** Concord 核心及 LuCI 管理页、磁盘管理、QuickFile、KMS（vlmcsd）。Concord 首次启动保持停用；默认不启用 TUN、DNS 接管或流量重定向，用户完成配置并主动启用服务后才运行。当前 LuCI 先提供服务启停与状态入口，订阅管理和核心升级在后续阶段实现。KMS 与 QuickFile 服务默认启用；磁盘管理是管理界面，不额外启动后台守护进程。
 
 **按需安装的独立 APK：** PBR/策略路由、UPnP、SQM/QoS、WireGuard、IGMP Proxy、MLD/IPv6 组播代理及 IPTV 工具。
 
