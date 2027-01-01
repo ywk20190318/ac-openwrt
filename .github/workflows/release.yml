@@ -109,6 +109,7 @@ jobs:
           sh -n nn6000v2/patches/994_set_apk_repos
           CONFIG=nn6000v2/configs/link_nn6000v2_immwrt.config
           test -s "$CONFIG"
+          ! grep -q '^CONFIG_PACKAGE_luci-app-openclash=' "$CONFIG"
           for item in \
             'CONFIG_PACKAGE_kmod-dsa=y' \
             'CONFIG_PACKAGE_ethtool=y' \
