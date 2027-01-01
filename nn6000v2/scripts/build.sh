@@ -487,7 +487,7 @@ verify_no_optional_plugins() {
         grep -Eq "^CONFIG_PACKAGE_${pkg}=(y|m)$" "$config_path" && { echo "Excluded plugin selected: ${pkg}" >&2; return 1; }
     done
     for spec in \
-        luci-app-openclash=y luci-app-diskman=y luci-app-quickfile=y vlmcsd=y luci-app-vlmcsd=y \
+        concord=y luci-app-concord=y luci-app-diskman=y luci-app-quickfile=y vlmcsd=y luci-app-vlmcsd=y \
         pbr=m luci-app-pbr=m miniupnpd-nftables=m luci-app-upnp=m sqm-scripts=m luci-app-sqm=m \
         wireguard-tools=m luci-proto-wireguard=m igmpproxy=m omcproxy=m udpxy=m; do
         pkg="${spec%%=*}"
@@ -773,7 +773,8 @@ make package/network/config/firewall4/prepare
 # allowing the full image build to start. These are the actual selected feed
 # paths for the pinned ImmortalWrt feed layout.
 for package_target in \
-    package/luci-app-openclash \
+    package/concord \
+    package/luci-app-concord \
     package/luci-app-diskman \
     package/feeds/openwrt_packages/luci-app-quickfile \
     package/feeds/openwrt_packages/quickfile \
@@ -827,7 +828,7 @@ done < <(find "$TARGET_DIR" -type f -name '*.manifest')
 
 # Verify requested built-in apps are in the image and optional apps remain APK-only.
 while IFS= read -r manifest; do
-    for pkg in luci-app-openclash luci-app-diskman luci-app-quickfile vlmcsd luci-app-vlmcsd; do
+    for pkg in concord luci-app-concord luci-app-diskman luci-app-quickfile vlmcsd luci-app-vlmcsd; do
         grep -Eiq "^$pkg[[:space:]]" "$manifest" || {
             echo "Requested built-in package is missing from image manifest: $pkg ($manifest)" >&2
             exit 1
