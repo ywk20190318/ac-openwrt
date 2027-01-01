@@ -2,6 +2,9 @@ name: NN6000V2 Standard Firmware
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - concord-nn6000v2
 
 permissions:
   contents: write
@@ -113,7 +116,8 @@ jobs:
             'CONFIG_NSS_DRV_IPV6_ENABLE=y' \
             'CONFIG_NSS_DRV_PPPOE_ENABLE=y' \
             'CONFIG_NSS_DRV_VIRT_IF_ENABLE=y' \
-            'CONFIG_PACKAGE_luci-app-openclash=y' \
+            'CONFIG_PACKAGE_concord=y' \\
+            'CONFIG_PACKAGE_luci-app-concord=y' \
             'CONFIG_PACKAGE_luci-app-diskman=y' \
             'CONFIG_PACKAGE_luci-app-quickfile=y' \
             'CONFIG_PACKAGE_vlmcsd=y' \
@@ -156,9 +160,10 @@ jobs:
           done
           grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
           grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' nn6000v2/scripts/feeds.sh
-          grep -q '^clone_openclash()' nn6000v2/scripts/packages.sh
+          grep -q '^stage_concord()' nn6000v2/scripts/packages.sh
+          grep -q '05bb3193f2be25218bdc68857bb457c1333444fcf826c213e30964d8f2698a12' nn6000v2/package/concord/Makefile
           grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
-          grep -q '    clone_openclash' nn6000v2/scripts/update.sh
+          grep -q '    stage_concord' nn6000v2/scripts/update.sh
           grep -q '    clone_diskman' nn6000v2/scripts/update.sh
           grep -q '^fix_nss_disabled_feature_detection()' nn6000v2/scripts/build.sh
           grep -q 'fix_nss_disabled_feature_detection$' nn6000v2/scripts/build.sh
@@ -223,6 +228,7 @@ jobs:
           retention-days: 30
 
       - name: Publish standard release
+        if: ${{ github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.BUILD_STAMP }}_${{ env.DEVICE_MODEL }}_standard
