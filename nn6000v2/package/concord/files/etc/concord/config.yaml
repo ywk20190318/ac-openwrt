@@ -1,0 +1,28 @@
+# Factory-safe profile. No client proxy ports, DNS interception, TUN,
+# transparent redirection or HTTPS MITM are enabled by default.
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: true
+
+# Local-only controller for the LuCI integration. Do not bind this to 0.0.0.0.
+external-controller: 127.0.0.1:9090
+secret: "nn6000v2-concord-local-controller"
+
+port: 0
+socks-port: 0
+mixed-port: 0
+redir-port: 0
+tproxy-port: 0
+
+dns:
+  enable: false
+
+tun:
+  enable: false
+
+mitm:
+  enable: false
+
+rules:
+  - MATCH,DIRECT
