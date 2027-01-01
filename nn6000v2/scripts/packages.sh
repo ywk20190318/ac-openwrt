@@ -42,18 +42,24 @@ remove_attendedsysupgrade() {
 }
 
 
-# Third-party packages not present in the selected upstream feeds are staged
-# directly under package/ so they are indexed by the normal OpenWrt build system.
-clone_openclash() {
-    local temp_dir="$BUILD_DIR/.tmp-openclash"
-    local target_dir="$BUILD_DIR/package/luci-app-openclash"
-    rm -rf "$temp_dir" "$target_dir"
-    git clone --depth 1 -b master https://github.com/vernesong/OpenClash.git "$temp_dir"
-    test -s "$temp_dir/luci-app-openclash/Makefile"
-    mkdir -p "$BUILD_DIR/package"
-    mv "$temp_dir/luci-app-openclash" "$target_dir"
-    rm -rf "$temp_dir"
-    echo "✓ OpenClash package staged from vernesong/OpenClash"
+# Concord is pinned to an upstream musl AArch64 release asset and packaged locally.
+# The LuCI application is maintained in this repository; no Mihomo/OpenClash
+# package or runtime assumptions are carried into the Concord integration.
+stage_concord() {
+    local source_dir="$BASE_PATH/package"
+    local target_root="$BUILD_DIR/package"
+    for package in concord luci-app-concord; do
+        if [[ ! -s "$source_dir/$package/Makefile" ]]; then
+            echo "错误：缺少本地 Concord 软件包定义 $source_dir/$package/Makefile" >&2
+            exit 1
+        fi
+        rm -rf "$target_root/$package"
+        mkdir -p "$target_root"
+        cp -a "$source_dir/$package" "$target_root/$package"
+    done
+    grep -q 'PKG_VERSION:=0.1.1' "$target_root/concord/Makefile"
+    grep -q '05bb3193f2be25218bdc68857bb457c1333444fcf826c213e30964d8f2698a12' "$target_root/concord/Makefile"
+    echo "✓ Concord core and luci-app-concord staged (pinned v0.1.1+3 AArch64 musl)"
 }
 
 clone_diskman() {
