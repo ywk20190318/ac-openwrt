@@ -35,7 +35,7 @@
 
 ### 2.2 固件内置、默认安装与后期安装
 
-**默认安装：** OpenClash、磁盘管理、QuickFile、KMS（vlmcsd）。OpenClash 管理界面默认内置；代理服务需在安装兼容核心并完成配置后启用，避免首次启动因缺少核心或节点配置影响网络。KMS 与 QuickFile 服务默认启用；磁盘管理是管理界面，不额外启动后台守护进程。
+**默认安装：** Concord 核心及 LuCI 管理页、磁盘管理、QuickFile、KMS（vlmcsd）。Concord 首次启动保持停用；默认不启用 TUN、DNS 接管或流量重定向，用户完成配置并主动启用服务后才运行。KMS 与 QuickFile 服务默认启用；磁盘管理是管理界面，不额外启动后台守护进程。
 
 **按需安装的独立 APK：** PBR/策略路由、UPnP、SQM/QoS、WireGuard、IGMP Proxy、MLD/IPv6 组播代理及 IPTV 工具。
 
@@ -64,7 +64,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 
 | 功能 | 默认策略 |
 |---|---|
-| OpenClash | 默认内置；配置核心与节点后启用代理服务 |
+| Concord | 核心与 LuCI 默认内置；首次启动停用，不接管网络 |
 | 磁盘管理、QuickFile | 默认安装 |
 | KMS / vlmcsd | 默认安装并启用服务 |
 | PBR、UPnP、SQM、WireGuard | 编译为独立 APK，按需安装 |
@@ -136,7 +136,7 @@ Meve/Wzzy 插件后期能否直接安装，取决于软件源、架构、系统�
 | 第三方工具/商店 | GHBoost、QuickStart、iStoreOS 商店及相关 taskd 组件 |
 | 容器（标准版） | Docker、dockerd、Dockerman 及 Docker 依赖；仅 Docker 版例外 |
 
-OpenClash、磁盘管理、QuickFile、KMS 按要求默认安装；SQM、UPnP、PBR、WireGuard 等按需独立安装。
+Concord、磁盘管理、QuickFile、KMS 按要求默认安装；SQM、UPnP、PBR、WireGuard 等按需独立安装。
 
 ## 5. 软件包来源
 
