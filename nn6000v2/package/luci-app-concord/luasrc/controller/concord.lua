@@ -1,7 +1,9 @@
 module("luci.controller.concord", package.seeall)
 
+local fs = require "nixio.fs"
+
 function index()
-	if not nixio.fs.access("/etc/config/concord") then
+	if not fs.access("/etc/config/concord") then
 		return
 	end
 
