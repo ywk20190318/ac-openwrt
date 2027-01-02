@@ -774,7 +774,7 @@ make package/network/config/firewall4/prepare
 # paths for the pinned ImmortalWrt feed layout.
 for package_target in \
     package/concord \
-    package/luci-app-concord \
+    package/feeds/luci/luci-app-concord \
     package/luci-app-diskman \
     package/feeds/openwrt_packages/luci-app-quickfile \
     package/feeds/openwrt_packages/quickfile \
