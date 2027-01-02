@@ -66,6 +66,10 @@ install_feeds() {
     fi
     echo "QuickFile Rust helper and Rust host package are available from feeds/packages/lang/rust."
 
+    # Install the locally maintained Concord LuCI application through the
+    # official luci feed so it is indexed and selectable by Kconfig.
+    ./scripts/feeds install -f -p luci luci-app-concord
+
     # Install the official upstream feeds; the third-party feed is deliberately
     # limited to QuickFile so unrelated plugins are not pulled into this build.
     for dir in "$BUILD_DIR"/feeds/*; do
