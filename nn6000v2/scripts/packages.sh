@@ -48,15 +48,18 @@ remove_attendedsysupgrade() {
 stage_concord() {
     local source_dir="$BASE_PATH/package"
     local target_root="$BUILD_DIR/package"
-    for package in concord luci-app-concord; do
-        if [[ ! -s "$source_dir/$package/Makefile" ]]; then
-            echo "错误：缺少本地 Concord 软件包定义 $source_dir/$package/Makefile" >&2
-            exit 1
-        fi
-        rm -rf "$target_root/$package"
-        mkdir -p "$target_root"
-        cp -a "$source_dir/$package" "$target_root/$package"
-    done
+    local luci_feed_dir="$BUILD_DIR/feeds/luci/applications/luci-app-concord"
+    if [[ ! -s "$source_dir/concord/Makefile" || ! -s "$source_dir/luci-app-concord/Makefile" ]]; then
+        echo "错误：缺少本地 Concord 软件包定义" >&2
+        exit 1
+    fi
+
+    # The core is a normal OpenWrt package. LuCI applications must be installed
+    # through the luci feed so feeds metadata exposes their Kconfig symbol.
+    rm -rf "$target_root/concord" "$luci_feed_dir"
+    mkdir -p "$target_root" "$(dirname "$luci_feed_dir")"
+    cp -a "$source_dir/concord" "$target_root/concord"
+    cp -a "$source_dir/luci-app-concord" "$luci_feed_dir"
     grep -q 'PKG_VERSION:=0.1.1' "$target_root/concord/Makefile"
     grep -q '05bb3193f2be25218bdc68857bb457c1333444fcf826c213e30964d8f2698a12' "$target_root/concord/Makefile"
     echo "✓ Concord core and luci-app-concord staged (pinned v0.1.1+3 AArch64 musl)"
