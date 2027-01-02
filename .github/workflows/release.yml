@@ -164,6 +164,9 @@ jobs:
           grep -q 'openwrt_packages https://github.com/kenzok8/openwrt-packages.git;master' nn6000v2/scripts/feeds.sh
           grep -q 'scripts/feeds install -f -p openwrt_packages luci-app-quickfile quickfile' nn6000v2/scripts/feeds.sh
           grep -q '^stage_concord()' nn6000v2/scripts/packages.sh
+          grep -q 'feeds/luci/applications/luci-app-concord' nn6000v2/scripts/packages.sh
+          grep -q 'feeds install -f -p luci luci-app-concord' nn6000v2/scripts/feeds.sh
+          grep -q 'package/feeds/luci/luci-app-concord' nn6000v2/scripts/build.sh
           grep -q '05bb3193f2be25218bdc68857bb457c1333444fcf826c213e30964d8f2698a12' nn6000v2/package/concord/Makefile
           grep -q '^clone_diskman()' nn6000v2/scripts/packages.sh
           grep -q '    stage_concord' nn6000v2/scripts/update.sh
